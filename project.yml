@@ -1,0 +1,73 @@
+# XcodeGen spec for the Application. Regenerate with `xcodegen generate` after editing.
+name: AppModuleKitDemo
+options:
+  bundleIdPrefix: dev.appmodulekit
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+# Every module is its own Swift package (a git submodule under Modules/). The app links
+# the feature modules and AppModule; ModuleKit and the shared modules come with them.
+packages:
+  AppModule:
+    path: Modules/AppModule
+  LoginModule:
+    path: Modules/LoginModule
+  CartModule:
+    path: Modules/CartModule
+  PaymentModule:
+    path: Modules/PaymentModule
+  ECommerceModule:
+    path: Modules/ECommerceModule
+  FoodMarketPlaceModule:
+    path: Modules/FoodMarketPlaceModule
+  TelecomModule:
+    path: Modules/TelecomModule
+targets:
+  AppModuleKit:
+    type: application
+    supportedDestinations: [iOS]
+    sources:
+      - path: App
+    dependencies:
+      - package: AppModule
+      - package: LoginModule
+      - package: CartModule
+      - package: PaymentModule
+      - package: ECommerceModule
+      - package: FoodMarketPlaceModule
+      - package: TelecomModule
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: AppModuleKit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.appmodulekit.demo
+            CFBundleURLSchemes: [appmodulekit]
+        UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        LSApplicationCategoryType: public.app-category.developer-tools
+    settings:
+      base:
+        PRODUCT_NAME: AppModuleKit
+        PRODUCT_BUNDLE_IDENTIFIER: dev.appmodulekit.demo
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ENABLE_PREVIEWS: YES
+        CODE_SIGN_STYLE: Automatic
+schemes:
+  AppModuleKit:
+    build:
+      targets:
+        AppModuleKit: all
+    run:
+      config: Debug

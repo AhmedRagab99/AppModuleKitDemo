@@ -1,0 +1,45 @@
+# SPM runner for ECommerceModule: the real module plus mocks of the modules it talks to.
+# Regenerate with `xcodegen generate` (from this folder) after editing.
+# Needs the sibling ModuleKit and NavigationModule checkouts (the superproject's Modules/ folder).
+name: ECommerceModuleRunner
+options:
+  bundleIdPrefix: dev.appmodulekit
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+packages:
+  ECommerceModule:
+    path: ..
+  ModuleKit:
+    path: ../../ModuleKit
+  NavigationModule:
+    path: ../../NavigationModule
+targets:
+  ECommerceModuleRunner:
+    type: application
+    supportedDestinations: [iOS]
+    sources:
+      - path: Sources
+    dependencies:
+      - package: ECommerceModule
+      - package: ModuleKit
+      - package: NavigationModule
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Shop Runner
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_NAME: ECommerceModuleRunner
+        PRODUCT_BUNDLE_IDENTIFIER: dev.appmodulekit.runner.ecommerce
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
