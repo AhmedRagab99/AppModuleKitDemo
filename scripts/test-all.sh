@@ -28,7 +28,7 @@ for package in "${packages[@]}"; do
   action=test; [ -d "$dir/Tests" ] || action=build
   output="$(cd "$dir" && xcodebuild "$action" -scheme "$package" -destination "$destination" \
     -derivedDataPath "$root/.build/test-all/$package" 2>&1 | sed 's/\x1b\[[0-9;]*m//g')"
-  if printf '%s\n' "$output" | grep -qE "\*\* (TEST|BUILD) SUCCEEDED \*\*"; then
+  if grep -qE "\*\* (TEST|BUILD) SUCCEEDED \*\*" <<< "$output"; then
     summary="$(printf '%s\n' "$output" | grep -E 'Test run with .* passed' | tail -1 | sed 's/^[^T]*//')"
     echo "✓ $package: ${summary:-builds, no tests}"
   else
