@@ -12,23 +12,18 @@ settings:
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
-# Every module is its own Swift package in its own repository, resolved from GitHub by
-# version: cloning the app fetches no module. The app links the feature modules and
-# AppModule; ModuleKit and the shared modules come with them. To build a module from its
-# submodule checkout instead, run `scripts/module.sh local <Module>` (see README).
+# Every module is its own Swift package: a git submodule at the top of this repository that
+# points at the modules/<Name> branch of this same repository. The app links the feature modules and
+# AppModule; ModuleKit and the shared modules come with them.
 packages:
   AppModule:
-    url: https://github.com/AhmedRagab99/AppModule.git
-    from: 1.0.0
+    path: AppModule
   LoginModule:
-    url: https://github.com/AhmedRagab99/LoginModule.git
-    from: 1.0.0
+    path: LoginModule
   CartModule:
-    url: https://github.com/AhmedRagab99/CartModule.git
-    from: 1.0.0
+    path: CartModule
   ECommerceModule:
-    url: https://github.com/AhmedRagab99/ECommerceModule.git
-    from: 1.0.0
+    path: ECommerceModule
 targets:
   AppModuleKit:
     type: application

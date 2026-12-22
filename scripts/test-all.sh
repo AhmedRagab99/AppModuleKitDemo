@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the tests of every checked-out module on an iOS simulator (the modules are iOS-only,
 # so `swift test` on the Mac cannot build them). Modules that are not checked out are skipped:
-# fetch one with `scripts/module.sh checkout <Module>`.
+# fetch them with `git submodule update --init`.
 # Usage: scripts/test-all.sh            every checked-out module
 #        scripts/test-all.sh CartModule only the named ones
 # Set SIMULATOR to pick a device (default: the first available iPhone).
@@ -12,7 +12,8 @@ packages=("$@")
 if [ ${#packages[@]} -eq 0 ]; then
   packages=(ModuleKit CachingModule NetworkingModule NavigationModule LoginModule CartModule ECommerceModule AppModule)
 fi
-device="$(xcrun simctl list devices available | grep -E "^ +${SIMULATOR:-iPhone}[^(]* \(" | head -1)"
+if [ -n "${SIMULATOR:-}" ]; then pattern="^ +${SIMULATOR} \("; else pattern="^ +iPhone[^(]* \("; fi
+device="$(xcrun simctl list devices available | grep -E "$pattern" | head -1)"
 [ -n "$device" ] || { echo "No simulator matching '${SIMULATOR:-iPhone}' found; set SIMULATOR"; exit 1; }
 udid="$(printf '%s' "$device" | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')"
 destination="platform=iOS Simulator,id=$udid"
@@ -20,7 +21,7 @@ echo "Testing on: $(printf '%s' "$device" | sed -E 's/^ +//; s/ \(.*//') ($udid)
 
 failed=()
 for package in "${packages[@]}"; do
-  dir="$root/Modules/$package"
+  dir="$root/$package"
   if [ ! -f "$dir/Package.swift" ]; then
     echo "- $package: not checked out, skipped"; continue
   fi
@@ -32,7 +33,8 @@ for package in "${packages[@]}"; do
     echo "✓ $package: ${summary:-builds, no tests}"
   else
     echo "✗ $package"
-    printf '%s\n' "$output" | grep -E 'error:|recorded an issue|failed' | head -10 | sed 's/^/    /'
+    errors="$(printf '%s\n' "$output" | grep -E 'error:|recorded an issue|failed' | head -10)"
+    printf '%s\n' "${errors:-$(printf '%s\n' "$output" | grep -v '^\s*$' | tail -8)}" | sed 's/^/    /'
     failed+=("$package")
   fi
 done

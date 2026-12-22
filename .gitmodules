@@ -1,40 +1,32 @@
-[submodule "Modules/ModuleKit"]
-	path = Modules/ModuleKit
-	url = https://github.com/AhmedRagab99/ModuleKit.git
-	branch = main
-	update = none
-[submodule "Modules/CachingModule"]
-	path = Modules/CachingModule
-	url = https://github.com/AhmedRagab99/CachingModule.git
-	branch = main
-	update = none
-[submodule "Modules/NetworkingModule"]
-	path = Modules/NetworkingModule
-	url = https://github.com/AhmedRagab99/NetworkingModule.git
-	branch = main
-	update = none
-[submodule "Modules/NavigationModule"]
-	path = Modules/NavigationModule
-	url = https://github.com/AhmedRagab99/NavigationModule.git
-	branch = main
-	update = none
-[submodule "Modules/LoginModule"]
-	path = Modules/LoginModule
-	url = https://github.com/AhmedRagab99/LoginModule.git
-	branch = main
-	update = none
-[submodule "Modules/CartModule"]
-	path = Modules/CartModule
-	url = https://github.com/AhmedRagab99/CartModule.git
-	branch = main
-	update = none
-[submodule "Modules/ECommerceModule"]
-	path = Modules/ECommerceModule
-	url = https://github.com/AhmedRagab99/ECommerceModule.git
-	branch = main
-	update = none
-[submodule "Modules/AppModule"]
-	path = Modules/AppModule
-	url = https://github.com/AhmedRagab99/AppModule.git
-	branch = main
-	update = none
+[submodule "ModuleKit"]
+	path = ModuleKit
+	url = https://github.com/AhmedRagab99/AppModuleKitDemo.git
+	branch = modules/ModuleKit
+[submodule "CachingModule"]
+	path = CachingModule
+	url = https://github.com/AhmedRagab99/AppModuleKitDemo.git
+	branch = modules/CachingModule
+[submodule "NetworkingModule"]
+	path = NetworkingModule
+	url = https://github.com/AhmedRagab99/AppModuleKitDemo.git
+	branch = modules/NetworkingModule
+[submodule "NavigationModule"]
+	path = NavigationModule
+	url = https://github.com/AhmedRagab99/AppModuleKitDemo.git
+	branch = modules/NavigationModule
+[submodule "LoginModule"]
+	path = LoginModule
+	url = https://github.com/AhmedRagab99/AppModuleKitDemo.git
+	branch = modules/LoginModule
+[submodule "CartModule"]
+	path = CartModule
+	url = https://github.com/AhmedRagab99/AppModuleKitDemo.git
+	branch = modules/CartModule
+[submodule "ECommerceModule"]
+	path = ECommerceModule
+	url = https://github.com/AhmedRagab99/AppModuleKitDemo.git
+	branch = modules/ECommerceModule
+[submodule "AppModule"]
+	path = AppModule
+	url = https://github.com/AhmedRagab99/AppModuleKitDemo.git
+	branch = modules/AppModule
