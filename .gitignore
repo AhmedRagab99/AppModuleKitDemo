@@ -10,3 +10,7 @@ build/
 Package.resolved
 
 .DS_Store
+
+# Local module overrides (scripts/module.sh local <Module>)
+.local-modules
+project.local.yml

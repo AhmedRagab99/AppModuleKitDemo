@@ -6,9 +6,13 @@ each other: the only thing one module asks of another is its **logic**, run by n
 **ModuleKit**, the interface library every module depends on. Each module shows only its
 own screens.
 
+The app consumes every module as a Swift package **from GitHub, by version**. The
+submodules are there only for working on a module, and none is fetched unless you ask:
+
 ```text
-Clone the app  →  you get App/ + project.yml
-Init submodules →  you get every module under Modules/
+git clone           →  you get App/, project.yml and empty Modules/* folders
+xcodegen + build    →  Xcode fetches each module from its GitHub repo at its version
+module.sh local X   →  fetches only X's submodule and builds the app against it
 ```
 
 ## Contents
@@ -23,7 +27,7 @@ Init submodules →  you get every module under Modules/
 - [SPM runners](#spm-runners)
 - [Deep links and feature flags](#deep-links-and-feature-flags)
 - [Adding a module](#adding-a-module)
-- [Working with submodules](#working-with-submodules)
+- [Module repositories and submodules](#module-repositories-and-submodules)
 
 ## Quick start
 
@@ -31,11 +35,15 @@ Requirements: Xcode 16 or later, [XcodeGen](https://github.com/yonaskolb/XcodeGe
 (`brew install xcodegen`).
 
 ```bash
-git clone --recurse-submodules https://github.com/AhmedRagab99/AppModuleKitDemo.git
+git clone https://github.com/AhmedRagab99/AppModuleKitDemo.git   # no module is fetched
 cd AppModuleKitDemo
 xcodegen generate          # creates AppModuleKitDemo.xcodeproj from project.yml
 open AppModuleKitDemo.xcodeproj
 ```
+
+Xcode resolves the modules from GitHub on first open. You don't need any submodule to build
+or run the app. To change a module, see
+[Module repositories and submodules](#module-repositories-and-submodules).
 
 Run the **AppModuleKit** scheme on an iPhone simulator. To sign in, open **Account** from
 the home screen and tap **Use the demo account** (`demo@appmodulekit.dev` / `password123`).
@@ -56,9 +64,11 @@ xcrun simctl launch booted dev.appmodulekit.demo -openURL appmodulekit://cart
 ```text
 AppModuleKitDemo/                 ← this repo: the Application only
 ├── App/                          ← @main app: lists the modules and hands them to AppModule
-├── project.yml                   ← XcodeGen spec (iOS target, links every module package)
-├── scripts/test-all.sh           ← runs `swift test` in every module
-└── Modules/                      ← one git submodule per package
+├── project.yml                   ← XcodeGen spec (iOS target, modules by GitHub URL + version)
+├── .gitmodules                   ← one submodule per module, `update = none` (opt-in)
+├── scripts/module.sh             ← check out a module and build the app against it
+├── scripts/test-all.sh           ← tests every checked-out module on an iOS simulator
+└── Modules/                      ← one submodule per package, empty until checked out
     ├── ModuleKit/                ← interfaces: provider protocols, registry, routing
     ├── CachingModule/            ← shared: memory/disk cache, preferences
     ├── NetworkingModule/         ← shared: API client, stub transport
@@ -423,32 +433,116 @@ settings list every registered module's flags and can override them: `cart.expre
 
 ## Adding a module
 
-1. Create a package that depends only on ModuleKit and the shared modules, with
-   `platforms: [.iOS(.v16)]`.
+1. Create a package that depends only on ModuleKit and the shared modules, by URL and
+   version (`.package(url: "https://github.com/AhmedRagab99/ModuleKit.git", from: "1.0.0")`),
+   with `platforms: [.iOS(.v16)]`. Name the repository exactly like the package.
 2. Declare its contract in `Sources/<Module>/Contract/`: a `ModuleIdentifier` constant, its
    models, the list of its logic operations (payload → response model), and its screen enum.
 3. Implement `ModuleKitLogicContract` (one `execute` that switches on the operation), the
    other providers and a `ModuleKitModule` entry type.
 4. To use another module, call `resolver.execute(module:operation:payload:)` and decode the
    response into a model in your `Domain/` folder that holds only the fields you read.
-5. Make it a git repository and add it as a submodule under `Modules/`.
-6. Add it to `project.yml` (`packages` and the target's `dependencies`) and to the module
-   list in `App/AppModuleKitDemoApp.swift`.
+5. Push it to `https://github.com/AhmedRagab99/<Module>` and tag `1.0.0`.
+6. Add it as an opt-in submodule:
 
-## Working with submodules
+   ```bash
+   git submodule add -b main https://github.com/AhmedRagab99/<Module>.git Modules/<Module>
+   git config -f .gitmodules submodule.Modules/<Module>.update none
+   ```
 
-Each folder under `Modules/` is its own repository. Day to day:
+7. Add it to `project.yml` (`packages` with `url` and `from`, and the target's
+   `dependencies`), to the module lists in `scripts/module.sh` and `scripts/test-all.sh`, and
+   to the module list in `App/AppModuleKitDemoApp.swift`.
+
+## Module repositories and submodules
+
+Every module lives in its own repository, and the app depends on it by URL and version:
+
+| Module | Repository |
+| --- | --- |
+| ModuleKit | <https://github.com/AhmedRagab99/ModuleKit> |
+| CachingModule | <https://github.com/AhmedRagab99/CachingModule> |
+| NetworkingModule | <https://github.com/AhmedRagab99/NetworkingModule> |
+| NavigationModule | <https://github.com/AhmedRagab99/NavigationModule> |
+| LoginModule | <https://github.com/AhmedRagab99/LoginModule> |
+| CartModule | <https://github.com/AhmedRagab99/CartModule> |
+| ECommerceModule | <https://github.com/AhmedRagab99/ECommerceModule> |
+| AppModule | <https://github.com/AhmedRagab99/AppModule> |
+
+The modules depend on each other the same way (`CartModule/Package.swift` lists
+`ModuleKit.git` `from: "1.0.0"`, not `../ModuleKit`), so any module builds and tests on its own
+from its repository.
+
+### Cloning fetches no module
+
+Each submodule in `.gitmodules` has `update = none`, so a plain clone, `git clone
+--recurse-submodules` and `git submodule update --init --recursive` all leave `Modules/*`
+empty. The app doesn't need the submodules: Xcode resolves every module from GitHub.
+
+### Work on one module locally
+
+`scripts/module.sh` checks out only the submodule you name, and makes the app build that
+checkout instead of the GitHub version:
 
 ```bash
-git submodule update --init --recursive      # after cloning without --recurse-submodules
-git submodule update --remote --merge        # pull the latest commit of every module
-
-cd Modules/CartModule                        # work inside a module like any repo
-git checkout -b feature/recommendations
-git commit -am "Recommend shop products in the cart" && git push
-
-cd ../.. && git add Modules/CartModule       # record the module's new commit in the app
-git commit -m "Bump CartModule"
+scripts/module.sh local CartModule     # fetch Modules/CartModule, build the app against it
+scripts/module.sh status               # what is checked out, local or from GitHub
+scripts/module.sh remote CartModule    # back to the GitHub version (the checkout stays)
+scripts/module.sh checkout CartModule  # only fetch the submodule, the app keeps GitHub
 ```
 
-Run every module's tests with `scripts/test-all.sh`.
+How it works: the module is listed in `.local-modules`, and the script writes
+`project.local.yml`, which includes `project.yml` and adds `Modules/CartModule` as a local
+package, then regenerates the Xcode project. Neither file is committed. Xcode lets a local
+package override the remote package with the same name everywhere in the graph. So with
+`scripts/module.sh local ModuleKit`, CartModule, LoginModule and the others build against
+your local ModuleKit too. After `local`, use `scripts/module.sh generate` instead of plain
+`xcodegen generate`, which would drop the overrides.
+
+Without the script, the same steps by hand:
+
+```bash
+git submodule update --init --checkout Modules/CartModule   # --checkout overrides update = none
+cd Modules/CartModule && git checkout main
+```
+
+Then, in Xcode, drag the `Modules/CartModule` folder into the project navigator. A local
+package overrides the remote one with the same name. Delete the reference (**Remove
+Reference**) to go back to GitHub.
+
+Inside a module's own repository, point a dependency at a local checkout with SwiftPM:
+
+```bash
+cd Modules/CartModule
+swift package edit ModuleKit --path ../ModuleKit   # CartModule now builds against ../ModuleKit
+swift package unedit ModuleKit
+```
+
+### Release a module change
+
+The app only sees a module change once it is released as a new version:
+
+```bash
+cd Modules/CartModule
+git checkout -b feature/recommendations
+git commit -am "Recommend shop products in the cart"
+git push -u origin feature/recommendations       # open a PR in the CartModule repo
+# after merging into main:
+git checkout main && git pull
+git tag 1.1.0 && git push origin 1.1.0           # semantic version: minor for features
+```
+
+Then, in the app, update the packages (Xcode: **File ▸ Packages ▸ Update to Latest Package
+Versions**). Raise `from:` in `project.yml` (and in the `Package.swift` of modules that
+depend on it) when the app needs the new version as a minimum, or for a major version. If
+you want the superproject's submodule pointer to match the release, record it there too:
+
+```bash
+cd ../.. && git add Modules/CartModule && git commit -m "Point CartModule submodule at 1.1.0"
+```
+
+### Tests
+
+The modules are iOS-only, so their tests run on an iOS simulator. `scripts/test-all.sh`
+runs `xcodebuild test` for every module that is checked out and skips the rest
+(`scripts/test-all.sh CartModule` for one; set `SIMULATOR="iPhone 17"` to pick a device).
