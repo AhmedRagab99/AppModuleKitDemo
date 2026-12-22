@@ -37,10 +37,9 @@ public struct ModuleKitRegisteredProvider<Provider: Sendable>: Sendable {
 
 /// The **module side**: everything a module may ask for. Modules never see the registry.
 ///
-/// Lookups are by module id (`providers(of:)` filtered by module), never by Swift type,
-/// because the caller and the owner of a contract each have their own copy of its types.
-/// Typed helpers (`logic(_:)`, `makeView(for:)`, `makeJourney(_:using:completion:)`) live
-/// in extensions.
+/// Lookups are by module id (`providers(of:)` filtered by module), never by Swift type: a
+/// module never imports another. Helpers (`execute(module:operation:payload:)`,
+/// `makeView(for:)`) live in extensions.
 public protocol ModuleKitResolver: AnyObject, Sendable {
     /// The module these calls are attributed to.
     var callerModule: ModuleIdentifier { get }
@@ -53,10 +52,4 @@ public protocol ModuleKitResolver: AnyObject, Sendable {
 
     /// Sends an analytics event to every analytics provider.
     func record(_ event: ModuleKitAnalyticsEvent)
-
-    /// Delivers an event to every lifecycle provider and event stream.
-    func broadcast(_ event: ModuleKitEvent)
-
-    /// Events with one of `names` (all events when empty). The stream ends with the caller's task.
-    func events(named names: Set<ModuleKitEvent.Name>) -> AsyncStream<ModuleKitEvent>
 }

@@ -2,31 +2,26 @@ import Foundation
 import ModuleKit
 import SwiftUI
 
-/// AppModule's implementation of `AppModuleLogicProviders`.
-struct AppModuleKitLogicProviderImpl: ModuleKitLogicProvider {
+/// AppModule's logic. The operations are listed in `Contract/AppContract.swift`.
+struct AppLogic: ModuleKitLogicContract {
     let dependencies: AppDependencies
 
-    func execute(
-        for providers: [AppModuleLogicProviders],
-        using additionalData: ModuleKitAdditionalData
-    ) async throws -> ModuleKitLogicResult<AppModuleLogicProviders> {
-        var result = ModuleKitLogicResult<AppModuleLogicProviders>()
-        for provider in providers {
-            switch provider {
-            case .appInfo:
-                let info = Bundle.main.infoDictionary ?? [:]
-                result[provider] = AppInfoModel(
-                    appName: info["CFBundleDisplayName"] as? String ?? info["CFBundleName"] as? String ?? "AppModuleKit",
-                    version: info["CFBundleShortVersionString"] as? String ?? "1.0",
-                    build: info["CFBundleVersion"] as? String ?? "1",
-                    registeredModules: dependencies.resolver.registeredModules.map(\.id.rawValue)
-                )
-            case .recentActivity:
-                let store = dependencies.activity
-                result[provider] = await MainActor.run { store.events }
-            }
+    func execute(module: String, operation: String, payload: Data) async throws -> ModuleKitLogicResponse {
+        switch operation {
+        case "appInfo":
+            let info = Bundle.main.infoDictionary ?? [:]
+            return try ModuleKitLogicResponse(module: module, model: AppInfoModel(
+                appName: info["CFBundleDisplayName"] as? String ?? info["CFBundleName"] as? String ?? "AppModuleKit",
+                version: info["CFBundleShortVersionString"] as? String ?? "1.0",
+                build: info["CFBundleVersion"] as? String ?? "1",
+                registeredModules: dependencies.resolver.registeredModules.map(\.id.rawValue)
+            ))
+        case "recentActivity":
+            let store = dependencies.activity
+            return try ModuleKitLogicResponse(module: module, model: await MainActor.run { store.events })
+        default:
+            throw ModuleKitError.unknownOperation(module: module, operation: operation)
         }
-        return result
     }
 }
 

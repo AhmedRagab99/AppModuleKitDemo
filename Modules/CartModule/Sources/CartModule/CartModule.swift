@@ -7,7 +7,7 @@ public enum CartModule: ModuleKitModule {
     public static let descriptor = ModuleDescriptor(
         id: .cart,
         displayName: "Cart",
-        summary: "One cart for products and food, paid through PaymentModule.",
+        summary: "One cart that the shop fills and checkout empties.",
         systemImage: "cart",
         placement: .tab,
         order: 40,
@@ -24,10 +24,9 @@ public enum CartModule: ModuleKitModule {
     public static func makeProviders(resolver: any ModuleKitResolver, cache: any CacheStore) -> [any ModuleKitProvider] {
         let dependencies = CartDependencies(resolver: resolver, repository: CartRepository(cache: cache))
         return [
-            CartModuleKitLogicProviderImpl(dependencies: dependencies),
+            CartLogic(dependencies: dependencies),
             CartModulePresentationProvider(dependencies: dependencies),
             CartModuleWidgetProvider(dependencies: dependencies),
-            CartModuleLifecycleProvider(dependencies: dependencies),
         ]
     }
 }
@@ -42,4 +41,6 @@ struct CartDependencies: Sendable {
     var updateQuantity: UpdateQuantityUseCase { UpdateQuantityUseCase(repository: repository, resolver: resolver) }
     var clearCart: ClearCartUseCase { ClearCartUseCase(repository: repository, resolver: resolver) }
     var recommendations: RecommendationsUseCase { RecommendationsUseCase(repository: repository, resolver: resolver) }
+    var shopDetails: ShopDetailsUseCase { ShopDetailsUseCase(resolver: resolver) }
+    var appInfo: AppInfoUseCase { AppInfoUseCase(resolver: resolver) }
 }

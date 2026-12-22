@@ -21,14 +21,8 @@ packages:
     path: Modules/LoginModule
   CartModule:
     path: Modules/CartModule
-  PaymentModule:
-    path: Modules/PaymentModule
   ECommerceModule:
     path: Modules/ECommerceModule
-  FoodMarketPlaceModule:
-    path: Modules/FoodMarketPlaceModule
-  TelecomModule:
-    path: Modules/TelecomModule
 targets:
   AppModuleKit:
     type: application
@@ -39,10 +33,7 @@ targets:
       - package: AppModule
       - package: LoginModule
       - package: CartModule
-      - package: PaymentModule
       - package: ECommerceModule
-      - package: FoodMarketPlaceModule
-      - package: TelecomModule
     info:
       path: App/Info.plist
       properties:

@@ -72,7 +72,7 @@ struct CatalogView: View {
                         Image(systemName: "heart")
                     }
                 }
-                CartToolbarButton(dependencies: dependencies)
+                CartCountBadge(dependencies: dependencies)
             }
         }
         .navigationDestination(for: ECommerceRoute.self) { route in
@@ -83,11 +83,9 @@ struct CatalogView: View {
             }
         }
         .task {
+            // Runs each time the screen appears, so a sign-in elsewhere updates the greeting.
             dependencies.resolver.trackScreen("ECommerce.Catalog")
             await load()
-            for await _ in dependencies.resolver.events(.sessionDidChange) {
-                await loadGreeting()
-            }
         }
         .refreshable {
             await dependencies.catalog.clearCachedProducts()
@@ -107,7 +105,8 @@ struct CatalogView: View {
 
     /// Login logic: personalized greeting.
     private func loadGreeting() async {
-        let session = await dependencies.resolver.login.currentSession()
+        let resolver = dependencies.resolver
+        let session = (try? await resolver.execute(module: "LoginModule", operation: "currentSession").decode(LoginSessionModel.self)) ?? .signedOut
         greeting = session.user.map { "Hi, \($0.firstName)" } ?? "Welcome to the shop"
     }
 }

@@ -1,32 +1,24 @@
 import Foundation
 
-/// Errors raised by the registry, the logic clients and module implementations.
+/// Errors raised by the registry, logic calls and module implementations.
 public enum ModuleKitError: Error, Equatable, Sendable, LocalizedError {
-    /// The module is registered but implements nothing for the requested API, screen or journey.
+    /// The module is registered but implements nothing for the requested logic or screen.
     case providerNotRegistered(String)
     /// The module was never registered with the registry.
     case moduleNotRegistered(ModuleIdentifier)
     /// The same module identifier was registered twice.
     case moduleAlreadyRegistered(ModuleIdentifier)
-    /// A module supplied two implementations of the same API, screen or journey contract.
+    /// A module supplied two logic contracts, or two providers of the same screens.
     case duplicateProvider(String)
-    /// A module tried to implement a contract that names another module as its owner.
+    /// A module tried to draw screens that name another module as their owner.
     case contractOwnerMismatch(contract: String, owner: ModuleIdentifier, registeredBy: ModuleIdentifier)
-    /// A required `additionalData` key is missing.
-    case missingAdditionalData(key: String, expected: String)
-    /// An `additionalData` value has the wrong type.
-    case invalidAdditionalData(key: String, expected: String, actual: String)
-    /// The implementation did not return an output for a requested API.
-    case missingOutput(api: String)
-    /// The implementation returned a type different from `moduleProvidersApisTypes`.
-    case contractViolation(api: String, expected: String, actual: String)
-    /// A value could not be read as the receiving module's copy of a contract type: the
-    /// caller's mirror of another module's contract no longer matches the owner's.
+    /// The module's logic has no operation with this name.
+    case unknownOperation(module: String, operation: String)
+    /// A logic payload or response could not be decoded as the reader's model: a field it
+    /// requires is missing or has another type.
     case incompatibleModel(context: String, expected: String, actual: String, reason: String)
-    /// The operation requires a signed-in user (raised through the Login contract).
+    /// The operation requires a signed-in user (raised by LoginModule's logic).
     case unauthenticated
-    /// A user journey was cancelled by the user.
-    case journeyCancelled
     /// A domain error from a module, already localized.
     case failure(String)
 
@@ -42,20 +34,12 @@ public enum ModuleKitError: Error, Equatable, Sendable, LocalizedError {
             "\(name) already has a registered implementation."
         case let .contractOwnerMismatch(contract, owner, registeredBy):
             "\(contract) belongs to \(owner) but \(registeredBy) tried to implement it."
-        case let .missingAdditionalData(key, expected):
-            "Missing additionalData[\"\(key)\"] of type \(expected)."
-        case let .invalidAdditionalData(key, expected, actual):
-            "additionalData[\"\(key)\"] must be \(expected) but was \(actual)."
-        case .missingOutput(let api):
-            "\(api) returned no output."
-        case let .contractViolation(api, expected, actual):
-            "\(api) must return \(expected) but returned \(actual)."
+        case let .unknownOperation(module, operation):
+            "\(module) has no logic operation named \(operation)."
         case let .incompatibleModel(context, expected, actual, reason):
             "\(context): \(actual) cannot be read as \(expected) (\(reason))."
         case .unauthenticated:
             "You need to sign in first."
-        case .journeyCancelled:
-            "The flow was cancelled."
         case .failure(let message):
             message
         }

@@ -25,11 +25,10 @@ public enum ECommerceModule: ModuleKitModule {
     public static func makeProviders(resolver: any ModuleKitResolver, cache: any CacheStore, networkLatency: Duration) -> [any ModuleKitProvider] {
         let dependencies = ECommerceDependencies(resolver: resolver, cache: cache, networkLatency: networkLatency)
         return [
-            ECommerceModuleKitLogicProviderImpl(dependencies: dependencies),
+            ECommerceLogic(dependencies: dependencies),
             ECommerceModulePresentationProvider(dependencies: dependencies),
             ECommerceModuleWidgetProvider(dependencies: dependencies),
             ECommerceModuleSearchProvider(dependencies: dependencies),
-            ECommerceModuleLifecycleProvider(dependencies: dependencies),
         ]
     }
 }
@@ -45,7 +44,7 @@ struct ECommerceDependencies: Sendable {
         // Browsing works signed out; when LoginModule has a session its token personalizes results.
         let personalization = ClosureInterceptor { request in
             var request = request
-            if let token = try? await resolver.login.accessToken() {
+            if let token = try? await resolver.execute(module: "LoginModule", operation: "accessToken").decode(String.self) {
                 request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             }
             return request
@@ -57,9 +56,5 @@ struct ECommerceDependencies: Sendable {
         )
         self.resolver = resolver
         self.catalog = ECommerceCatalog(client: client, cache: cache)
-    }
-
-    var cart: ModuleKitLogicClient<CartModuleLogicProviders> {
-        resolver.logic(CartModuleLogicProviders.self)
     }
 }

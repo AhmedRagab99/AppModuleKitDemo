@@ -4,8 +4,8 @@ import Foundation
 ///
 /// Identifiers are plain strings so a module can be referenced without importing it.
 /// ModuleKit knows no feature module: each module declares its own constant next to its
-/// contract (`ModuleIdentifier.cart` lives in CartModule), and a module that calls Cart
-/// declares the same string in its mirror of Cart's contract.
+/// contract (`ModuleIdentifier.cart` lives in CartModule), and a module that calls Cart's
+/// logic passes the same string to `resolver.execute(module: "CartModule", ...)`.
 public struct ModuleIdentifier: RawRepresentable, Hashable, Comparable, ModuleKitModel,
                                 ExpressibleByStringLiteral, CustomStringConvertible {
     public let rawValue: String
@@ -20,7 +20,7 @@ public struct ModuleIdentifier: RawRepresentable, Hashable, Comparable, ModuleKi
         lhs.rawValue < rhs.rawValue
     }
 
-    /// Encoded as a bare string (`"CartModule"`), the same as the contracts' raw values.
+    /// Encoded as a bare string (`"CartModule"`).
     public init(from decoder: Decoder) throws {
         rawValue = try decoder.singleValueContainer().decode(String.self)
     }

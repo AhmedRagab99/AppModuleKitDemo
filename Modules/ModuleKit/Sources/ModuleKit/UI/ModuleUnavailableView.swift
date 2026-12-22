@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Shown when a screen or journey belongs to a module the current host did not register
-/// (for example the Payment screens inside the ECommerce runner).
+/// Shown when a screen belongs to a module the current host did not register, or the
+/// module cannot draw it.
 public struct ModuleUnavailableView: View {
     private let module: ModuleIdentifier
     private let message: String

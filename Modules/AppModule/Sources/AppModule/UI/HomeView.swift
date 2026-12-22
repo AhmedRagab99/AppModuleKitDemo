@@ -26,7 +26,7 @@ struct HomeView: View {
                 Button {
                     show(ModuleKitDestination(AppModulePresentations.search))
                 } label: {
-                    Label("Search products, restaurants and plans", systemImage: "magnifyingglass")
+                    Label("Search the shop", systemImage: "magnifyingglass")
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
@@ -54,11 +54,9 @@ struct HomeView: View {
             }
         }
         .task {
+            // Runs each time the screen appears, so a sign-in on the Account screen shows here.
             resolver.trackScreen("App.Home")
             await loadSession()
-            for await _ in resolver.events(.sessionDidChange) {
-                await loadSession()
-            }
         }
     }
 
@@ -126,18 +124,14 @@ struct HomeView: View {
         }
     }
 
+    /// Opens LoginModule's Account screen, the way its launcher tile does.
     private func signIn() {
-        Task {
-            _ = await router.startJourney(
-                LoginModuleJourneys.signIn,
-                using: [LoginModuleJourneys.DataKeys.reason: "Sign in to see your cart, orders and mobile line on the home screen."]
-            )
-        }
+        show(.entry(of: "LoginModule"))
     }
 
-    /// Login logic: every module reads the session through the same contract.
+    /// Login's logic, run by name: every module reads the session the same way.
     private func loadSession() async {
-        session = await resolver.login.currentSession()
+        session = (try? await resolver.execute(module: "LoginModule", operation: "currentSession").decode(LoginSessionModel.self)) ?? .signedOut
     }
 }
 
@@ -170,7 +164,7 @@ private struct GreetingCard: View {
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("\(partOfDay)").font(.title2.bold())
-                    Text("One app, seven modules. Sign in once and every module knows it's you.")
+                    Text("One app, many modules. Sign in once and every module knows it's you.")
                         .font(.subheadline)
                         .opacity(0.9)
                     if session != nil {
@@ -263,10 +257,7 @@ enum ModuleTint {
     static func color(for module: ModuleIdentifier) -> Color {
         switch module.rawValue {
         case "ECommerceModule": .purple
-        case "FoodMarketPlaceModule": .orange
-        case "TelecomModule": .teal
         case "CartModule": .green
-        case "PaymentModule": .blue
         case "LoginModule": .pink
         case ModuleIdentifier.app.rawValue: .indigo
         default: .gray

@@ -2,29 +2,29 @@ import Foundation
 import ModuleKit
 import SwiftUI
 
-/// Minimal Cart implementation, written against the owner's contract only.
-struct FakeCartLogic: ModuleKitLogicProvider {
-    var returnsWrongType = false
+/// Minimal Cart logic, written with the owner's models only.
+struct FakeCartLogic: ModuleKitLogicContract {
+    private struct AddToCartInput: Decodable {
+        let item: Owner.CartItem
+    }
 
-    func execute(for providers: [Owner.CartLogic], using additionalData: ModuleKitAdditionalData) async throws -> ModuleKitLogicResult<Owner.CartLogic> {
-        var result = ModuleKitLogicResult<Owner.CartLogic>()
-        for provider in providers {
-            switch provider {
-            case .addToCart:
-                let item = try additionalData.value(for: Owner.CartLogic.DataKeys.item, as: Owner.CartItem.self)
-                var cart = Owner.CartSummary.empty
-                cart.items = [item]
-                cart.total = item.unitPrice * Decimal(item.quantity)
-                result[provider] = Owner.AddToCartResult(addedItem: item, cart: cart, message: "Added \(item.title)")
-            case .itemCount:
-                result[provider] = returnsWrongType ? "one" : 1
-            case .removeItems:
-                result[provider] = "Removed"
-            case .fetchCart:
-                result[provider] = Owner.CartSummary.empty
-            }
+    func execute(module: String, operation: String, payload: Data) async throws -> ModuleKitLogicResponse {
+        switch operation {
+        case "addToCart":
+            let item = try ModuleKitJSON.decode(AddToCartInput.self, from: payload, context: "\(module).\(operation)").item
+            var cart = Owner.CartSummary.empty
+            cart.items = [item]
+            cart.total = item.unitPrice * Decimal(item.quantity)
+            return try ModuleKitLogicResponse(module: module, model: Owner.AddToCartResult(addedItem: item, cart: cart, message: "Added \(item.title)"))
+        case "itemCount":
+            return try ModuleKitLogicResponse(module: module, model: 1)
+        case "removeItems":
+            return try ModuleKitLogicResponse(module: module, model: "Removed")
+        case "fetchCart":
+            return try ModuleKitLogicResponse(module: module, model: Owner.CartSummary.empty)
+        default:
+            throw ModuleKitError.unknownOperation(module: module, operation: operation)
         }
-        return result
     }
 }
 
@@ -44,24 +44,6 @@ final class RecordingShopScreens: ModuleKitPresentationProvider, @unchecked Send
         lock.lock(); storage.append(screen); lock.unlock()
         return AnyView(Text(String(describing: screen)))
     }
-}
-
-/// Payment's journeys: each one completes at once with a receipt.
-struct InstantPaymentJourneys: ModuleKitJourneyProvider {
-    func makeJourney(
-        _ journey: Owner.PaymentJourneys,
-        using additionalData: ModuleKitAdditionalData,
-        completion: @escaping @MainActor (ModuleKitJourneyOutcome) -> Void
-    ) -> AnyView {
-        let amount = additionalData.optionalValue(for: "payment.amount", as: Decimal.self) ?? 0
-        completion(.completed(Owner.Receipt(id: "r-1", amount: amount, sources: [Owner.cart], date: Date(timeIntervalSince1970: 0))))
-        return AnyView(EmptyView())
-    }
-}
-
-@MainActor
-final class OutcomeBox {
-    var outcome: ModuleKitJourneyOutcome?
 }
 
 final class RecordingAnalytics: ModuleKitAnalyticsProvider, @unchecked Sendable {
@@ -100,22 +82,12 @@ struct FakeSearch: ModuleKitSearchProvider, ModuleKitDeepLinkProvider {
     }
 }
 
-actor EventCollector: ModuleKitLifecycleProvider {
-    private(set) var names: [ModuleKitEvent.Name] = []
-    func handle(_ event: ModuleKitEvent) async { names.append(event.name) }
-}
-
-extension ModuleKitEvent.Name {
-    static let cartDidChange: Self = "cart.didChange"
-}
-
 extension ModuleKitFeatureFlag {
     static let expressCheckout = ModuleKitFeatureFlag(key: "cart.expressCheckout", title: "Express checkout", summary: "", owner: Owner.cart, defaultValue: false)
-    static let applePay = ModuleKitFeatureFlag(key: "payment.applePay", title: "Apple Pay", summary: "", owner: Owner.payment, defaultValue: true)
+    static let wishlist = ModuleKitFeatureFlag(key: "shop.wishlist", title: "Wishlist", summary: "", owner: Owner.shop, defaultValue: true)
 }
 
 extension ModuleDescriptor {
     static let testCart = ModuleDescriptor(id: Owner.cart, displayName: "Cart", summary: "", systemImage: "cart", featureFlags: [.expressCheckout])
-    static let testShop = ModuleDescriptor(id: Owner.shop, displayName: "Shop", summary: "", systemImage: "bag")
-    static let testPayment = ModuleDescriptor(id: Owner.payment, displayName: "Payments", summary: "", systemImage: "creditcard", featureFlags: [.applePay])
+    static let testShop = ModuleDescriptor(id: Owner.shop, displayName: "Shop", summary: "", systemImage: "bag", featureFlags: [.wishlist])
 }

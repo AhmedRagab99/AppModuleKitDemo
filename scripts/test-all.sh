@@ -7,7 +7,7 @@ set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 packages=("$@")
 if [ ${#packages[@]} -eq 0 ]; then
-  packages=(ModuleKit CachingModule NetworkingModule NavigationModule LoginModule CartModule PaymentModule ECommerceModule FoodMarketPlaceModule TelecomModule AppModule)
+  packages=(ModuleKit CachingModule NetworkingModule NavigationModule LoginModule CartModule ECommerceModule AppModule)
 fi
 
 failed=()

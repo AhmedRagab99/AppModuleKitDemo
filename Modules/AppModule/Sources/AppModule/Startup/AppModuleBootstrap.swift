@@ -1,5 +1,4 @@
 import ModuleKit
-import os
 import SwiftUI
 
 /// Starts the super-app: creates the registry, registers every module, then shows the shell.
@@ -68,22 +67,6 @@ public final class AppModuleBootstrap: ObservableObject {
         }
         // 3. The shell, which builds its tabs, widgets and launcher from the registry.
         try await registry.registerModule(AppModule.self)
-
-        #if DEBUG
-        checkContracts()
-        #endif
-        resolver.broadcast(.appDidLaunch)
-    }
-
-    /// Each module calls the others through its own mirror of their contracts. During
-    /// development, report any mirror that no longer matches the module it calls.
-    private func checkContracts() {
-        let logger = Logger(subsystem: "dev.appmodulekit.app", category: "Contracts")
-        for module in modules + [AppModule.self] {
-            for problem in resolver.verifyContracts(usedBy: module).problems {
-                logger.fault("Contract mismatch: \(problem, privacy: .public)")
-            }
-        }
     }
 }
 

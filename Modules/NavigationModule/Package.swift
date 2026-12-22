@@ -1,8 +1,8 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-/// Shared navigation: a `Router` per navigation stack that can push screens of any
-/// module (through ModuleKit destinations) and present journeys as `async` calls.
+/// Shared navigation: a `Router` per navigation stack that pushes a module's own screens and
+/// the ModuleKit destinations that deep links, widgets and search results carry.
 let package = Package(
     name: "NavigationModule",
     platforms: [.iOS(.v16), .macOS(.v13)],

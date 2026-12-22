@@ -15,27 +15,33 @@ struct ECommerceModuleTests {
         return registry
     }
 
-    @Test("Featured products and details through the contract, without LoginModule")
+    @Test("Featured products and details through execute, without LoginModule")
     func featuredAndDetails() async throws {
-        let shop = try await makeRegistry().resolver(for: "AppModule").logic(ECommerceModuleLogicProviders.self)
+        let caller = try await makeRegistry().resolver(for: "AppModule")
 
-        let featured: [ECommerceProductModel] = try await shop.execute(.featuredProducts)
+        let featured = try await caller.execute(module: "ECommerceModule", operation: "featuredProducts").decode([ECommerceProductModel].self)
         #expect(featured.count == 4)
         #expect(featured.allSatisfy { $0.isFeatured })
 
-        let product: ECommerceProductModel = try await shop.execute(.productDetails, using: [ECommerceKeys.productID: "p-301"])
+        let product = try await caller.execute(module: "ECommerceModule", operation: "productDetails", payload: ["productID": "p-301"])
+            .decode(ECommerceProductModel.self)
         #expect(product.name == "Ultrabook 14")
 
         await #expect(throws: (any Error).self) {
-            _ = try await shop.execute(.productDetails, using: [ECommerceKeys.productID: "missing"], as: ECommerceProductModel.self)
+            _ = try await caller.execute(module: "ECommerceModule", operation: "productDetails", payload: ["productID": "missing"])
+        }
+        await #expect(throws: ModuleKitError.unknownOperation(module: "ECommerceModule", operation: "bestSellers")) {
+            _ = try await caller.execute(module: "ECommerceModule", operation: "bestSellers")
         }
     }
 
     @Test("Search matches names, brands and categories")
     func search() async throws {
-        let shop = try await makeRegistry().rootResolver.logic(ECommerceModuleLogicProviders.self)
-        let audio: [ECommerceProductModel] = try await shop.execute(.searchProducts, using: [ECommerceKeys.query: "audio"])
-        let thread: [ECommerceProductModel] = try await shop.execute(.searchProducts, using: [ECommerceKeys.query: "thread"])
+        let resolver = try await makeRegistry().rootResolver
+        let audio = try await resolver.execute(module: "ECommerceModule", operation: "searchProducts", payload: ["query": "audio"])
+            .decode([ECommerceProductModel].self)
+        let thread = try await resolver.execute(module: "ECommerceModule", operation: "searchProducts", payload: ["query": "thread"])
+            .decode([ECommerceProductModel].self)
         #expect(audio.map(\.id) == ["p-101", "p-102"])
         #expect(thread.count == 3)
     }

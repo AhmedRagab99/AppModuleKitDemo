@@ -67,11 +67,6 @@ actor ECommerceCatalog {
         return added
     }
 
-    /// Forgets in-memory state after the user clears cached data.
-    func reset() {
-        wishlists.removeAll()
-    }
-
     func clearCachedProducts() async {
         await cache.removeValue(forKey: "products")
     }

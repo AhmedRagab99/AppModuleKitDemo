@@ -55,7 +55,7 @@ actor LoginService {
 }
 
 /// The module's use cases: called by its own screens *and* by its logic provider, so a
-/// sign-in started from any module is tracked and broadcast the same way.
+/// sign-in started from any module is tracked the same way.
 struct LoginUseCases: Sendable {
     let service: LoginService
     let resolver: any ModuleKitResolver
@@ -93,9 +93,5 @@ struct LoginUseCases: Sendable {
     private func didChange(_ session: LoginSessionModel, event: String) {
         let userID = session.user?.id ?? ""
         resolver.track(event, parameters: ["userID": userID])
-        resolver.broadcast(.sessionDidChange, payload: [
-            "isAuthenticated": String(session.isAuthenticated),
-            "userID": userID,
-        ])
     }
 }

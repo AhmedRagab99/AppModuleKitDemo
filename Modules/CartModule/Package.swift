@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-/// CartModule: the shared cart that ECommerce and FoodMarketPlace fill and Payment pays.
+/// CartModule: the shared cart that ECommerce fills and checkout empties.
 ///
 /// Depends only on ModuleKit and shared modules, never on another feature module.
 /// Sibling packages resolve from the superproject's `Modules/` folder.

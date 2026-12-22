@@ -27,10 +27,10 @@ public enum AppModule: ModuleKitModule {
         let dependencies = AppDependencies(
             resolver: resolver,
             activity: ActivityStore(),
-            featureFlags: FeatureFlagStore(preferences: preferences, resolver: resolver)
+            featureFlags: FeatureFlagStore(preferences: preferences)
         )
         return [
-            AppModuleKitLogicProviderImpl(dependencies: dependencies),
+            AppLogic(dependencies: dependencies),
             AppModulePresentationProvider(dependencies: dependencies),
             ActivityFeedAnalyticsProvider(store: dependencies.activity),
             dependencies.featureFlags,

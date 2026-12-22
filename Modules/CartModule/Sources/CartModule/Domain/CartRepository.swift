@@ -71,11 +71,6 @@ actor CartRepository {
         await save(cart)
     }
 
-    /// Drops the in-memory copy so the next read comes from the cache (after "clear caches").
-    func reset() {
-        cart = nil
-    }
-
     private func load() async -> StoredCart {
         if let cart { return cart }
         let stored = await cache.value(forKey: Self.cacheKey, as: StoredCart.self) ?? StoredCart(items: [], ownerUserID: nil)
@@ -93,14 +88,12 @@ actor CartRepository {
 
     // MARK: Pricing
 
-    /// Food orders pay a flat delivery fee; shop orders ship free from $50. Tax is 8%.
+    /// Orders ship free from $50. Tax is 8%.
     private static func price(_ cart: StoredCart) -> CartSummaryModel {
         let subtotal = cart.items.reduce(Decimal(0)) { $0 + $1.lineTotal }
         let deliveryFee: Decimal
         if cart.items.isEmpty {
             deliveryFee = 0
-        } else if cart.items.contains(where: { $0.source == .foodMarketPlace }) {
-            deliveryFee = Decimal(string: "4.99")!
         } else {
             deliveryFee = subtotal >= 50 ? 0 : Decimal(string: "5.99")!
         }

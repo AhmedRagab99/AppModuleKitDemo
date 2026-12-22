@@ -2,10 +2,9 @@ import Foundation
 
 /// A value that is allowed to cross a module boundary.
 ///
-/// Every input/output declared by a contract is `Codable` (so it can be logged, cached,
-/// mocked from JSON fixtures, sent over the wire, and read by another module's copy of the
-/// type) and `Sendable` (so it can travel between concurrency domains). This is the
-/// "codable" type from the spec's `ModuleProvidersApisTypes`.
+/// Logic payloads and responses are `Codable` (they cross as JSON, so the caller decodes the
+/// response into its own model) and `Sendable` (so they can travel between concurrency
+/// domains). This is the "codable" type from the spec's `ModuleProvidersApisTypes`.
 public protocol ModuleKitModel: Codable, Sendable {}
 
 /// Output of APIs that only signal success.
@@ -49,13 +48,13 @@ public enum ModuleKitJSON {
         return encoder
     }
 
-    /// `value` as compact, sorted JSON: how two modules' copies of the same screen compare equal.
+    /// `value` as compact, sorted JSON: how two destinations of the same screen compare equal.
     public static func canonicalString(_ value: some Encodable) -> String? {
         guard let data = try? compactEncoder().encode(value) else { return nil }
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// Pretty JSON for any boundary value (used by the logic playground and analytics).
+    /// Pretty JSON for any boundary value (runners and analytics).
     public static func prettyString(_ value: any ModuleKitModel) -> String {
         func encode<T: Encodable>(_ value: T) -> String {
             guard let data = try? encoder().encode(value) else { return String(describing: value) }
@@ -64,11 +63,49 @@ public enum ModuleKitJSON {
         return encode(value)
     }
 
-    /// Decodes a JSON fixture into the type a contract declares at runtime.
-    public static func decode(_ type: any ModuleKitModel.Type, from data: Data) throws -> any ModuleKitModel {
-        func decode<T: ModuleKitModel>(_ type: T.Type) throws -> any ModuleKitModel {
-            try decoder().decode(T.self, from: data)
+    /// Decodes `data` as a `T`. A failure names the field: `ModuleKitError.incompatibleModel`
+    /// with `context` (`"CartModule.addToCart"`) and the reason (`missing "item.id"`).
+    public static func decode<T: Decodable>(_ type: T.Type, from data: Data, context: String) throws -> T {
+        do {
+            return try decoder().decode(T.self, from: data)
+        } catch {
+            throw ModuleKitError.incompatibleModel(
+                context: context,
+                expected: String(reflecting: T.self),
+                actual: data.isEmpty ? "no JSON" : "JSON",
+                reason: describe(error)
+            )
         }
-        return try decode(type)
+    }
+
+    /// A one-line reason a developer can act on (`missing "total"`).
+    private static func describe(_ error: Error) -> String {
+        guard let error = error as? DecodingError else { return error.localizedDescription }
+        switch error {
+        case let .keyNotFound(key, context):
+            return "missing \"\(path(context.codingPath + [key]))\""
+        case let .typeMismatch(type, context):
+            return "\"\(path(context.codingPath))\" is not \(type)"
+        case let .valueNotFound(type, context):
+            return "\"\(path(context.codingPath))\" has no \(type) value"
+        case let .dataCorrupted(context):
+            let location = context.codingPath.isEmpty ? "" : " at \"\(path(context.codingPath))\""
+            return context.debugDescription + location
+        @unknown default:
+            return error.localizedDescription
+        }
+    }
+
+    private static func path(_ keys: [any CodingKey]) -> String {
+        guard !keys.isEmpty else { return "value" }
+        var path = ""
+        for key in keys {
+            if let index = key.intValue {
+                path += "[\(index)]"
+            } else {
+                path += path.isEmpty ? key.stringValue : ".\(key.stringValue)"
+            }
+        }
+        return path
     }
 }

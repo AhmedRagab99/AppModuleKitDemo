@@ -5,9 +5,10 @@ import PackageDescription
 /// the registry and the routing between modules. It knows no feature module.
 ///
 /// It has **no dependencies**. Every other package depends on it:
-/// - each feature module declares its own contract and implements the provider protocols for it,
-/// - a module that uses another declares a mirror of the parts it needs, and calls it through
-///   the resolver; calls are routed by module id and API name and models cross as JSON,
+/// - each feature module implements `ModuleKitLogicContract` once and the provider protocols it needs,
+/// - a module calls another with `resolver.execute(module:operation:payload:)`: calls are routed
+///   by module name, payloads and responses cross as JSON, and the caller decodes the response
+///   into its own model,
 /// - callers (the Application, SPM runners) register implementations in a `ModuleRegistry`.
 let package = Package(
     name: "ModuleKit",

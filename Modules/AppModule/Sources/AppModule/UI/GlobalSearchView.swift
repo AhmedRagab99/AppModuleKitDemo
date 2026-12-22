@@ -5,7 +5,7 @@ import SwiftUI
 /// Screen 2 (`AppModulePresentations.search`): one search box over every module.
 ///
 /// `resolver.search(_:)` asks every registered `ModuleKitSearchProvider` in parallel
-/// (ECommerce products, Food restaurants and dishes, Telecom plans...).
+/// (ECommerce products...).
 struct GlobalSearchView: View {
     @EnvironmentObject private var router: Router
     @State private var query = ""
@@ -65,7 +65,7 @@ struct GlobalSearchView: View {
                 ProgressView()
             }
         }
-        .searchable(text: $query, prompt: "Products, restaurants, plans…")
+        .searchable(text: $query, prompt: "Products…")
         .moduleNavigationTitle("Search")
         .task { resolver.trackScreen("App.Search") }
         .task(id: trimmedQuery) {

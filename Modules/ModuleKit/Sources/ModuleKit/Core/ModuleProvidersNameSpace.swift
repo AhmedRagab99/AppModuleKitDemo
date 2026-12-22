@@ -5,13 +5,11 @@
 /// **contract** (`CartModule/Sources/CartModule/Contract/CartContract.swift`) next to the
 /// implementation, and extends this namespace with it:
 /// ```swift
-/// CartModuleLogicProviders.addToCart
-/// ModuleProvidersNameSpace.Cart.Logic.addToCart
+/// CartModulePresentations.cart
+/// ModuleProvidersNameSpace.Cart.Screens.cart
 /// ```
 ///
-/// A module that uses Cart cannot import CartModule, so it declares a **mirror** of the
-/// parts it needs in its `Consumed/` folder: the same module id, API names and data keys,
-/// and its own `Codable` models with the fields it reads. The registry routes each call by
-/// module id and API name, and `ModuleKitCodableBridge` converts the models between the
-/// two copies.
+/// Only CartModule opens Cart's screens. Another module reaches Cart only through its logic:
+/// it runs `resolver.execute(module: "CartModule", operation:payload:)` and decodes the JSON
+/// response into its own model (`Contracts/LogicContract.swift`).
 public enum ModuleProvidersNameSpace {}

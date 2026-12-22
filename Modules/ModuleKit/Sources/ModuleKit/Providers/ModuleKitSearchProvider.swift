@@ -20,7 +20,7 @@ public struct ModuleKitSearchResult: Identifiable, Hashable, Sendable {
     }
 }
 
-/// Lets a module take part in the app-wide search (products, restaurants, plans...).
+/// Lets a module take part in the app-wide search (products, ...).
 ///
 /// `resolver.search(_:)` queries every provider concurrently and merges the results.
 public protocol ModuleKitSearchProvider: ModuleKitProvider {

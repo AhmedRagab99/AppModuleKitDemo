@@ -1,7 +1,7 @@
 import Foundation
 
 /// The resolver handed to one module. It forwards to the registry and attributes every
-/// analytics event and broadcast to `callerModule`.
+/// analytics event and logic call to `callerModule`.
 final class ScopedModuleResolver: ModuleKitResolver {
     // Strong reference: the registry lives as long as the app, and modules keep resolvers.
     private let registry: ModuleRegistry
@@ -20,13 +20,5 @@ final class ScopedModuleResolver: ModuleKitResolver {
 
     func record(_ event: ModuleKitAnalyticsEvent) {
         registry.record(event)
-    }
-
-    func broadcast(_ event: ModuleKitEvent) {
-        registry.broadcast(event)
-    }
-
-    func events(named names: Set<ModuleKitEvent.Name>) -> AsyncStream<ModuleKitEvent> {
-        registry.events(named: names)
     }
 }

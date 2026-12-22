@@ -55,11 +55,6 @@ private func makeRegistry() async throws -> (ModuleRegistry, PreferencesStore) {
     return (registry, preferences)
 }
 
-private func firstEvent(_ stream: AsyncStream<ModuleKitEvent>) async -> ModuleKitEvent? {
-    for await event in stream { return event }
-    return nil
-}
-
 // MARK: - Tests
 
 @Suite("AppModule")
@@ -69,8 +64,8 @@ struct AppModuleTests {
     func appInfo() async throws {
         let (registry, _) = try await makeRegistry()
         let info = try await registry.resolver(for: .application)
-            .logic(AppModuleLogicProviders.self)
-            .execute(.appInfo, as: AppInfoModel.self)
+            .execute(module: "AppModule", operation: "appInfo")
+            .decode(AppInfoModel.self)
         #expect(info.registeredModules == ["AppModule", "TestShop"])
     }
 
@@ -79,31 +74,26 @@ struct AppModuleTests {
         let (registry, _) = try await makeRegistry()
         registry.resolver(for: "TestShop").track("shop.opened")
 
-        let app = registry.resolver(for: .application).logic(AppModuleLogicProviders.self)
+        let app = registry.resolver(for: .application)
         var events: [ModuleKitAnalyticsEvent] = []
         for _ in 0..<50 where !events.contains(where: { $0.name == "shop.opened" }) {
             try await Task.sleep(for: .milliseconds(10))
-            events = try await app.execute(.recentActivity, as: [ModuleKitAnalyticsEvent].self)
+            events = try await app.execute(module: "AppModule", operation: "recentActivity").decode([ModuleKitAnalyticsEvent].self)
         }
         let event = try #require(events.first { $0.name == "shop.opened" })
         #expect(event.module == "TestShop")
     }
 
-    @Test("Feature flag overrides win over defaults and are broadcast")
+    @Test("Feature flag overrides win over defaults")
     func featureFlags() async throws {
         let (registry, _) = try await makeRegistry()
         let resolver = registry.resolver(for: .application)
-        let changes = resolver.events(.featureFlagsDidChange)
 
         #expect(resolver.featureFlags == [.shopInsights])
         #expect(resolver.isEnabled(.shopInsights) == false)
         let flags = try #require(resolver.mutableFeatureFlags)
         flags.setEnabled(true, for: .shopInsights)
         #expect(resolver.isEnabled(.shopInsights))
-
-        let change = await firstEvent(changes)
-        #expect(change?.payload["flag"] == "shop.insights")
-        #expect(change?.source == .app)
 
         flags.reset()
         #expect(resolver.isEnabled(.shopInsights) == false)

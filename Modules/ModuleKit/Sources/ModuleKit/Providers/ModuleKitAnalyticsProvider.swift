@@ -6,10 +6,8 @@ public struct ModuleKitAnalyticsEvent: ModuleKitModel, Hashable, Identifiable {
     public enum Category: String, ModuleKitModel, Hashable, CaseIterable {
         case screenView
         case action
-        /// A cross-module logic call recorded automatically by `ModuleKitLogicClient`.
+        /// A cross-module logic call, recorded automatically by `resolver.execute(module:operation:payload:)`.
         case logic
-        case journey
-        case lifecycle
         case error
     }
 

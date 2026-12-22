@@ -38,11 +38,9 @@ struct ActivityFeedAnalyticsProvider: ModuleKitAnalyticsProvider {
 /// Feature flag overrides chosen in settings, stored with CachingModule's `PreferencesStore`.
 final class FeatureFlagStore: ModuleKitMutableFeatureFlagProvider, @unchecked Sendable {
     private let preferences: PreferencesStore
-    private let resolver: any ModuleKitResolver
 
-    init(preferences: PreferencesStore, resolver: any ModuleKitResolver) {
+    init(preferences: PreferencesStore) {
         self.preferences = preferences
-        self.resolver = resolver
     }
 
     func isEnabled(_ flag: ModuleKitFeatureFlag) -> Bool? {
@@ -51,11 +49,9 @@ final class FeatureFlagStore: ModuleKitMutableFeatureFlagProvider, @unchecked Se
 
     func setEnabled(_ isEnabled: Bool, for flag: ModuleKitFeatureFlag) {
         preferences.set(isEnabled, forKey: flag.key)
-        resolver.broadcast(.featureFlagsDidChange, payload: ["flag": flag.key, "isEnabled": String(isEnabled)])
     }
 
     func reset() {
         preferences.removeAll()
-        resolver.broadcast(.featureFlagsDidChange, payload: ["flag": "*"])
     }
 }

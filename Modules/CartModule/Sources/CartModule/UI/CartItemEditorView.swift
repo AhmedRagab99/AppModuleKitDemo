@@ -44,7 +44,7 @@ struct CartItemEditorView: View {
                 Section {
                     Button("Remove from cart", role: .destructive) {
                         Task {
-                            _ = try? await dependencies.removeItems.removeItems(using: [CartKeys.itemIDs: [item.id]])
+                            _ = await dependencies.removeItems.removeItems(ids: [item.id])
                             router.pop()
                         }
                     }
@@ -65,10 +65,7 @@ struct CartItemEditorView: View {
 
     private func update(quantity: Int) async {
         guard let item, quantity != item.quantity else { return }
-        let cart = try? await dependencies.updateQuantity.updateQuantity(using: [
-            CartKeys.itemID: item.id,
-            CartKeys.quantity: quantity,
-        ])
+        let cart = try? await dependencies.updateQuantity.updateQuantity(itemID: item.id, quantity: quantity)
         self.item = cart?.items.first { $0.id == itemID }
     }
 }

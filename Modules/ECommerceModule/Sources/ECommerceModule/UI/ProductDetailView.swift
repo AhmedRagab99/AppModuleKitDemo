@@ -49,19 +49,14 @@ struct ProductDetailView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.purple)
-                    .disabled(isAdding || !dependencies.cart.isAvailable)
+                    .disabled(isAdding || !resolver.isRegistered(.cart))
 
-                    if !dependencies.cart.isAvailable {
+                    if !resolver.isRegistered(.cart) {
                         Text("CartModule is not registered in this host.").font(.footnote).foregroundStyle(.secondary)
                     }
 
                     if let message {
-                        HStack {
-                            Label(message, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                            Spacer()
-                            Button("View cart") { router.push(screen: CartModulePresentations.cart) }
-                        }
-                        .font(.subheadline)
+                        Label(message, systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.subheadline)
                     }
                     if let errorMessage {
                         Label(errorMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red).font(.subheadline)
@@ -91,7 +86,8 @@ struct ProductDetailView: View {
             resolver.trackScreen("ECommerce.ProductDetail", parameters: ["productID": productID])
             do {
                 product = try await dependencies.catalog.product(id: productID)
-                if let userID = await resolver.login.currentSession().user?.id {
+                let session = (try? await resolver.execute(module: "LoginModule", operation: "currentSession").decode(LoginSessionModel.self)) ?? .signedOut
+                if let userID = session.user?.id {
                     isWishlisted = await dependencies.catalog.wishlist(userID: userID).contains(productID)
                 }
             } catch {
@@ -115,28 +111,21 @@ struct ProductDetailView: View {
             systemImage: product.systemImage
         )
         do {
-            let added: AddToCartModuleModel = try await dependencies.cart.execute(
-                .addToCart,
-                using: [CartModuleLogicProviders.DataKeys.item: item]
-            )
-            message = added.message
+            message = try await resolver.execute(module: "CartModule", operation: "addToCart", payload: ["item": item])
+                .decode(AddToCartModuleModel.self).message
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    /// The wishlist is personal: sign in through LoginModule's journey first.
+    /// The wishlist is personal: it needs a signed-in user from LoginModule's logic.
     private func toggleWishlist() async {
-        var session = await resolver.login.currentSession()
-        if !session.isAuthenticated {
-            let outcome = await router.startJourney(
-                LoginModuleJourneys.signIn,
-                using: [LoginModuleJourneys.DataKeys.reason: "Sign in to save products to your wishlist."]
-            )
-            guard let signedIn = outcome.output(as: LoginSessionModel.self) else { return }
-            session = signedIn
+        let session = (try? await resolver.execute(module: "LoginModule", operation: "currentSession").decode(LoginSessionModel.self)) ?? .signedOut
+        guard session.isAuthenticated, let userID = session.user?.id else {
+            errorMessage = "Sign in from the Account screen to save products to your wishlist."
+            return
         }
-        guard let userID = session.user?.id else { return }
+        errorMessage = nil
         isWishlisted = await dependencies.catalog.toggleWishlist(productID: productID, userID: userID)
         resolver.track(isWishlisted ? "ecommerce.wishlisted" : "ecommerce.unwishlisted", parameters: ["productID": productID])
     }

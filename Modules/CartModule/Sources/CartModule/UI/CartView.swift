@@ -5,7 +5,11 @@ import SwiftUI
 @MainActor
 final class CartViewModel: ObservableObject {
     @Published private(set) var cart: CartSummaryModel = .empty
-    @Published private(set) var recommendations: [ECommerceProductModel] = []
+    // Data from other modules, each with the module that answered.
+    @Published private(set) var recommendations: FromModule<[ECommerceProductModel]>?
+    /// Category and rating of the shop items, keyed by item id.
+    @Published private(set) var shopDetails: FromModule<[String: ECommerceProductModel]>?
+    @Published private(set) var appInfo: FromModule<AppInfoModel>?
     @Published private(set) var isLoading = true
     @Published var message: String?
 
@@ -20,8 +24,16 @@ final class CartViewModel: ObservableObject {
     func reload() async {
         cart = await dependencies.fetchCart.fetchCart()
         isLoading = false
-        // ECommerce logic, called from Cart through ModuleKit.
-        recommendations = await dependencies.recommendations.recommendations()
+
+        // Other modules' logic, run by name through ModuleKit, all at once.
+        let dependencies = dependencies
+        let items = cart.items
+        async let recommendations = dependencies.recommendations.recommendations()
+        async let shopDetails = dependencies.shopDetails.details(for: items)
+        async let appInfo = appInfo == nil ? dependencies.appInfo.appInfo() : appInfo
+        self.recommendations = await recommendations
+        self.shopDetails = await shopDetails
+        self.appInfo = await appInfo
     }
 
     func add(_ product: ECommerceProductModel) async {
@@ -30,10 +42,11 @@ final class CartViewModel: ObservableObject {
         } catch {
             message = error.localizedDescription
         }
+        await reload()
     }
 
     func remove(_ item: CartItemModel) async {
-        message = try? await dependencies.removeItems.removeItems(using: [CartKeys.itemIDs: [item.id]])
+        message = await dependencies.removeItems.removeItems(ids: [item.id])
         await reload()
     }
 
@@ -60,12 +73,12 @@ struct CartView: View {
                 emptyState
             } else {
                 ForEach(model.cart.sources, id: \.self) { source in
-                    Section(model.moduleName(source)) {
+                    Section {
                         ForEach(model.cart.items.filter { $0.source == source }) { item in
                             Button {
                                 router.push(CartRoute.item(id: item.id))
                             } label: {
-                                CartItemRow(item: item)
+                                CartItemRow(item: item, shopDetails: model.shopDetails?.model[item.id])
                             }
                             .buttonStyle(.plain)
                             .swipeActions {
@@ -74,10 +87,16 @@ struct CartView: View {
                                 }
                             }
                         }
+                    } header: {
+                        SourcedHeader(title: model.moduleName(source), module: source.rawValue, prefix: "added by")
+                    } footer: {
+                        if source == .eCommerce, let details = model.shopDetails {
+                            Text("Category and rating from \(details.module)'s productDetails logic.")
+                        }
                     }
                 }
 
-                CartTotalsSection(cart: model.cart)
+                CartTotalsSection(cart: model.cart, source: ModuleIdentifier.cart.rawValue)
 
                 Section {
                     Button {
@@ -85,7 +104,7 @@ struct CartView: View {
                     } label: {
                         Label(
                             model.resolver.isEnabled(.cartExpressCheckout) ? "Express checkout" : "Review & checkout",
-                            systemImage: "creditcard"
+                            systemImage: "bag"
                         )
                         .frame(maxWidth: .infinity)
                         .bold()
@@ -95,11 +114,15 @@ struct CartView: View {
                 }
             }
 
-            if !model.isLoading, !model.recommendations.isEmpty {
-                recommendations
+            if !model.isLoading, let recommendations = model.recommendations, !recommendations.model.isEmpty {
+                recommendationsSection(recommendations)
+            }
+
+            if let appInfo = model.appInfo {
+                aboutTheApp(appInfo)
             }
         }
-        .moduleNavigationTitle("Cart")
+        .moduleNavigationTitle("Cart · \(ModuleIdentifier.cart.rawValue)")
         .navigationDestination(for: CartRoute.self) { route in
             switch route {
             case .item(let id):
@@ -109,12 +132,9 @@ struct CartView: View {
             }
         }
         .task {
+            // Runs each time the screen appears, so items added from the shop show up.
             model.resolver.trackScreen("Cart.Cart")
             await model.reload()
-            // Items added from ECommerce, Food or the payment page show up immediately.
-            for await _ in model.resolver.events(.cartDidChange) {
-                await model.reload()
-            }
         }
     }
 
@@ -124,7 +144,7 @@ struct CartView: View {
             VStack(spacing: 10) {
                 Image(systemName: "cart").font(.system(size: 44)).foregroundStyle(.orange)
                 Text("Your cart is empty").font(.headline)
-                Text("Add products from the shop or dishes from a restaurant.")
+                Text("Add products from the shop.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -132,49 +152,25 @@ struct CartView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
         }
-        // Cross-module navigation: screens of other modules, resolved through ModuleKit.
-        if model.resolver.isRegistered(.eCommerce) {
-            Button {
-                router.push(screen: ECommerceModulePresentations.catalog)
-            } label: {
-                Label("Browse the shop", systemImage: "bag")
-            }
-        }
-        if model.resolver.isRegistered(.foodMarketPlace) {
-            Button {
-                router.push(screen: FoodMarketPlaceModulePresentations.restaurants)
-            } label: {
-                Label("Order food", systemImage: "fork.knife")
-            }
-        }
     }
 
-    /// Featured products from ECommerceModule's logic. Tapping one opens ECommerce's
-    /// product screen; "Add" puts it in the cart.
-    private var recommendations: some View {
+    /// Featured products from ECommerceModule's logic. "Add" puts one in the cart.
+    private func recommendationsSection(_ recommendations: FromModule<[ECommerceProductModel]>) -> some View {
         Section {
-            ForEach(model.recommendations) { product in
+            ForEach(recommendations.model) { product in
                 HStack(spacing: 12) {
-                    Button {
-                        router.push(screen: ECommerceModulePresentations.productDetail(productID: product.id))
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: product.systemImage)
-                                .font(.title3)
-                                .foregroundStyle(.purple)
-                                .frame(width: 44, height: 44)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(Color.purple.opacity(0.12)))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(product.name).font(.body.weight(.medium))
-                                Text("\(product.brand) · \(product.price.money())")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .contentShape(Rectangle())
+                    Image(systemName: product.systemImage)
+                        .font(.title3)
+                        .foregroundStyle(.purple)
+                        .frame(width: 44, height: 44)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.purple.opacity(0.12)))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(product.name).font(.body.weight(.medium))
+                        Text("\(product.brand) · \(product.price.money())")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    Spacer(minLength: 0)
 
                     Button("Add") {
                         Task { await model.add(product) }
@@ -184,18 +180,30 @@ struct CartView: View {
                 }
             }
         } header: {
-            Text("Recommended from the shop")
+            SourcedHeader(title: "Recommended", module: recommendations.module)
         } footer: {
-            Text(model.message ?? "From ECommerceModule's featuredProducts logic, run by CartModule through ModuleKit.")
+            Text(model.message ?? "From \(recommendations.module)'s featuredProducts logic, run by CartModule through ModuleKit.")
+        }
+    }
+
+    /// The app's name and build, from AppModule's `appInfo` logic.
+    private func aboutTheApp(_ appInfo: FromModule<AppInfoModel>) -> some View {
+        Section {
+            LabeledContent("App", value: appInfo.model.appName)
+            LabeledContent("Version", value: appInfo.model.version)
+            LabeledContent("Build", value: appInfo.model.build)
+        } header: {
+            SourcedHeader(title: "About this app", module: appInfo.module)
+        } footer: {
+            Text("From \(appInfo.module)'s appInfo logic, run by CartModule through ModuleKit.")
         }
     }
 
     private func checkout() async {
         checkoutMessage = nil
         if model.resolver.isEnabled(.cartExpressCheckout) {
-            switch await CheckoutCoordinator(resolver: model.resolver).checkout(using: router) {
-            case .paid(let receipt): checkoutMessage = "Paid \(receipt.amount.money(receipt.currencyCode)). Receipt \(receipt.id)."
-            case .cancelled: break
+            switch await CheckoutCoordinator(dependencies: model.dependencies).checkout() {
+            case .placed(let order): checkoutMessage = "Order placed: \(order.total.money(order.currencyCode))."
             case .failed(let message): checkoutMessage = message
             }
             await model.reload()

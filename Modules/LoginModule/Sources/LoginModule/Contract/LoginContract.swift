@@ -3,67 +3,22 @@ import ModuleKit
 
 // LoginModule's public contract: what other modules may ask of it.
 //
-// Every other module uses it to know who the user is, to get an access token for its API
-// calls, and to ask for sign-in when needed. They cannot import LoginModule, so each one
-// keeps a mirror of the parts it uses in its own `Consumed/LoginContract.swift`, with the
-// same module id, API names and data keys. Renaming a case or a key here is a breaking
-// change for those mirrors.
+// Logic: other modules call `resolver.execute(module: "LoginModule", operation:, payload:)`
+// and decode the JSON response into their own model, with only the fields they read. Operations (payload → response model):
+//   currentSession                                  → LoginSessionModel
+//   isAuthenticated                                 → Bool
+//   currentUser                                     → LoginUserModel (throws unauthenticated)
+//   accessToken                                     → String (throws unauthenticated)
+//   signIn   { email, password }                    → LoginSessionModel
+//   signUp   { fullName, email, password, phoneNumber? } → LoginSessionModel
+//   signOut                                         → Bool
+// Renaming an operation or a JSON field breaks callers when they run, not when they compile.
+//
+// Login's screens are its own: other modules never open them. The user signs in on the
+// Account screen (the shell opens it like any module's entry screen).
 
 extension ModuleIdentifier {
     public static let login: ModuleIdentifier = "LoginModule"
-}
-
-// MARK: - Logic
-
-public enum LoginModuleLogicProviders: String, LogicProviderApis {
-    /// The current session (signed out when nobody is signed in).
-    case currentSession
-    case isAuthenticated
-    /// The signed-in user; throws `ModuleKitError.unauthenticated` otherwise.
-    case currentUser
-    /// Bearer token for API calls; throws `ModuleKitError.unauthenticated` otherwise.
-    case accessToken
-    case signIn
-    case signUp
-    case signOut
-
-    public static let moduleIdentifier: ModuleIdentifier = .login
-
-    public var moduleProvidersApisTypes: any ModuleKitModel.Type {
-        switch self {
-        case .currentSession, .signIn, .signUp: LoginSessionModel.self
-        case .isAuthenticated, .signOut: Bool.self
-        case .currentUser: LoginUserModel.self
-        case .accessToken: String.self
-        }
-    }
-
-    public var requiredAdditionalDataKeys: [String] {
-        switch self {
-        case .signIn: [DataKeys.email, DataKeys.password]
-        case .signUp: [DataKeys.fullName, DataKeys.email, DataKeys.password]
-        default: []
-        }
-    }
-
-    public var additionalDataTypes: [String: any ModuleKitModel.Type] {
-        switch self {
-        case .signIn: [DataKeys.email: String.self, DataKeys.password: String.self]
-        case .signUp: [DataKeys.fullName: String.self, DataKeys.email: String.self, DataKeys.password: String.self, DataKeys.phoneNumber: String.self]
-        default: [:]
-        }
-    }
-
-    public enum DataKeys {
-        /// `String`
-        public static let email = "login.email"
-        /// `String`
-        public static let password = "login.password"
-        /// `String`
-        public static let fullName = "login.fullName"
-        /// `String` (optional for `.signUp`)
-        public static let phoneNumber = "login.phoneNumber"
-    }
 }
 
 // MARK: - Models
@@ -113,7 +68,7 @@ public struct LoginSessionModel: ModuleKitModel, Hashable {
     public static let signedOut = LoginSessionModel(user: nil, accessToken: nil, expiresAt: nil)
 }
 
-// MARK: - Screens & journeys
+// MARK: - Screens
 
 public enum LoginModulePresentations: String, PresentationProviderApis {
     case account
@@ -124,59 +79,10 @@ public enum LoginModulePresentations: String, PresentationProviderApis {
     public static let moduleIdentifier: ModuleIdentifier = .login
 }
 
-public enum LoginModuleJourneys: String, JourneyProviderApis {
-    /// Sign in (or sign up). Completes with `LoginSessionModel`.
-    case signIn
-
-    public static let moduleIdentifier: ModuleIdentifier = .login
-
-    public enum DataKeys {
-        /// `String` (optional): why the caller needs a signed-in user ("Sign in to pay").
-        public static let reason = "login.journey.reason"
-    }
-}
-
-// MARK: - Events
-
-extension ModuleKitEvent.Name {
-    /// payload: `isAuthenticated` ("true"/"false"), `userID`.
-    public static let sessionDidChange: Self = "login.sessionDidChange"
-}
-
 // MARK: - Namespace
 
 extension ModuleProvidersNameSpace {
     public enum Login {
-        public typealias Logic = LoginModuleLogicProviders
         public typealias Screens = LoginModulePresentations
-        public typealias Journeys = LoginModuleJourneys
-    }
-}
-
-// MARK: - Shortcuts (for hosts and runners; other modules declare their own)
-
-extension ModuleKitResolver {
-    /// `resolver.login.currentSession()`: the most used client in the app.
-    public var login: ModuleKitLogicClient<LoginModuleLogicProviders> {
-        logic(LoginModuleLogicProviders.self)
-    }
-}
-
-extension ModuleKitLogicClient where Api == LoginModuleLogicProviders {
-    /// The current session, or `.signedOut` when Login is unavailable.
-    public func currentSession() async -> LoginSessionModel {
-        (try? await execute(.currentSession, as: LoginSessionModel.self)) ?? .signedOut
-    }
-
-    public func isAuthenticated() async -> Bool {
-        (try? await execute(.isAuthenticated, as: Bool.self)) ?? false
-    }
-
-    public func currentUser() async throws -> LoginUserModel {
-        try await execute(.currentUser)
-    }
-
-    public func accessToken() async throws -> String {
-        try await execute(.accessToken)
     }
 }

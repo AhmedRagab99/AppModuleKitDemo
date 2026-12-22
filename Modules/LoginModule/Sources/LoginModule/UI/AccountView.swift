@@ -19,13 +19,7 @@ struct AccountView: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .task {
-            await reload()
-            // Sign-ins started from other modules (journeys) update this screen too.
-            for await _ in dependencies.resolver.events(.sessionDidChange) {
-                await reload()
-            }
-        }
+        .task { await reload() }
     }
 
     private func profile(user: LoginUserModel, session: LoginSessionModel) -> some View {
@@ -55,7 +49,7 @@ struct AccountView: View {
             } header: {
                 Text("Session")
             } footer: {
-                Text("Cart, Payment, ECommerce, FoodMarketPlace, Telecom and the App shell read this session through LoginModuleLogicProviders. None of them imports LoginModule.")
+                Text("Cart, ECommerce and the App shell read this session with resolver.execute(module: \"LoginModule\", operation: \"currentSession\"). None of them imports LoginModule.")
             }
 
             Section {

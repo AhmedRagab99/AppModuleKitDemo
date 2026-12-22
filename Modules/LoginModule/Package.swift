@@ -2,7 +2,7 @@
 import PackageDescription
 
 /// LoginModule: sign in, sign up, account screen and the session every other module
-/// reads through `LoginModuleLogicProviders`.
+/// reads with `resolver.execute(module: "LoginModule", operation: "currentSession")`.
 ///
 /// Depends only on ModuleKit and shared modules, never on another feature module.
 /// Sibling packages resolve from the superproject's `Modules/` folder.

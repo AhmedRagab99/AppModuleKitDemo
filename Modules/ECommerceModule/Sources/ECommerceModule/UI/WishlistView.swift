@@ -16,18 +16,8 @@ struct WishlistView: View {
                 Text("The wishlist is turned off by the eCommerce.wishlist feature flag.").foregroundStyle(.secondary)
             } else if let session, !session.isAuthenticated {
                 Section {
-                    Text("Your wishlist is saved to your account.").foregroundStyle(.secondary)
-                    Button {
-                        Task {
-                            _ = await router.startJourney(
-                                LoginModuleJourneys.signIn,
-                                using: [LoginModuleJourneys.DataKeys.reason: "Sign in to see your wishlist."]
-                            )
-                            await reload()
-                        }
-                    } label: {
-                        Label("Sign in", systemImage: "person.crop.circle")
-                    }
+                    Text("Your wishlist is saved to your account. Sign in from the Account screen to see it.")
+                        .foregroundStyle(.secondary)
                 }
             } else if products.isEmpty {
                 Text("Tap the heart on a product to save it here.").foregroundStyle(.secondary)
@@ -53,7 +43,8 @@ struct WishlistView: View {
     }
 
     private func reload() async {
-        let session = await dependencies.resolver.login.currentSession()
+        let resolver = dependencies.resolver
+        let session = (try? await resolver.execute(module: "LoginModule", operation: "currentSession").decode(LoginSessionModel.self)) ?? .signedOut
         self.session = session
         guard let userID = session.user?.id else {
             products = []

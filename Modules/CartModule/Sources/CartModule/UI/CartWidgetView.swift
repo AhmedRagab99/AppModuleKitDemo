@@ -33,11 +33,6 @@ struct CartWidgetView: View {
             .background(RoundedRectangle(cornerRadius: 18).fill(Color.orange.opacity(0.12)))
         }
         .buttonStyle(.plain)
-        .task {
-            cart = await dependencies.fetchCart.fetchCart()
-            for await _ in dependencies.resolver.events(.cartDidChange) {
-                cart = await dependencies.fetchCart.fetchCart()
-            }
-        }
+        .task { cart = await dependencies.fetchCart.fetchCart() }
     }
 }

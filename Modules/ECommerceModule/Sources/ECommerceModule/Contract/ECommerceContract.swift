@@ -3,52 +3,18 @@ import ModuleKit
 
 // ECommerceModule's public contract: what other modules may ask of it.
 //
-// Cart opens the catalog from an empty cart; AppModule searches and deep links into the
-// product screens through the shell. A module that uses these keeps a mirror of the parts
-// it needs in its own `Consumed/ECommerceContract.swift`, with the same module id, API
-// names and data keys. Renaming a case or a key here is a breaking change for those
-// mirrors.
+// Logic: other modules call `resolver.execute(module: "ECommerceModule", operation:, payload:)`
+// and decode the JSON response into their own model, with only the fields they read. Operations (payload → response model):
+//   featuredProducts                      → [ECommerceProductModel]
+//   productDetails  { productID: String } → ECommerceProductModel
+//   searchProducts  { query: String }     → [ECommerceProductModel]
+// Renaming an operation or a JSON field breaks callers when they run, not when they compile.
+//
+// Screens are the shop's own: other modules never open them. Hosts show them from the tab,
+// deep links, search results and the home widget.
 
 extension ModuleIdentifier {
     public static let eCommerce: ModuleIdentifier = "ECommerceModule"
-}
-
-public enum ECommerceModuleLogicProviders: String, LogicProviderApis {
-    case featuredProducts
-    case productDetails
-    case searchProducts
-
-    public static let moduleIdentifier: ModuleIdentifier = .eCommerce
-
-    public var moduleProvidersApisTypes: any ModuleKitModel.Type {
-        switch self {
-        case .featuredProducts, .searchProducts: [ECommerceProductModel].self
-        case .productDetails: ECommerceProductModel.self
-        }
-    }
-
-    public var requiredAdditionalDataKeys: [String] {
-        switch self {
-        case .productDetails: [DataKeys.productID]
-        case .searchProducts: [DataKeys.query]
-        case .featuredProducts: []
-        }
-    }
-
-    public var additionalDataTypes: [String: any ModuleKitModel.Type] {
-        switch self {
-        case .productDetails: [DataKeys.productID: String.self]
-        case .searchProducts: [DataKeys.query: String.self]
-        case .featuredProducts: [:]
-        }
-    }
-
-    public enum DataKeys {
-        /// `String`
-        public static let productID = "eCommerce.productID"
-        /// `String`
-        public static let query = "eCommerce.query"
-    }
 }
 
 public struct ECommerceProductModel: ModuleKitModel, Hashable, Identifiable {
@@ -98,7 +64,6 @@ extension ModuleKitFeatureFlag {
 
 extension ModuleProvidersNameSpace {
     public enum ECommerce {
-        public typealias Logic = ECommerceModuleLogicProviders
         public typealias Screens = ECommerceModulePresentations
     }
 }

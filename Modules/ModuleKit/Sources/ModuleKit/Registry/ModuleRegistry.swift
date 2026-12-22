@@ -8,11 +8,6 @@ public final class ModuleRegistry: ModuleKitRegistry, @unchecked Sendable {
         let provider: any ModuleKitProvider
     }
 
-    private struct Subscriber {
-        let names: Set<ModuleKitEvent.Name>
-        let continuation: AsyncStream<ModuleKitEvent>.Continuation
-    }
-
     /// Who owns this registry (`.application`, or a runner's id).
     public let host: ModuleIdentifier
 
@@ -20,7 +15,6 @@ public final class ModuleRegistry: ModuleKitRegistry, @unchecked Sendable {
     private var descriptors: [ModuleIdentifier: ModuleDescriptor] = [:]
     private var registrationOrder: [ModuleIdentifier] = []
     private var entries: [Entry] = []
-    private var subscribers: [UUID: Subscriber] = [:]
 
     public init(host: ModuleIdentifier = .application) {
         self.host = host
@@ -46,41 +40,23 @@ public final class ModuleRegistry: ModuleKitRegistry, @unchecked Sendable {
             registrationOrder.append(descriptor.id)
             entries += providers.map { Entry(module: descriptor.id, provider: $0) }
         }
-
-        broadcast(ModuleKitEvent(
-            name: .moduleDidRegister,
-            source: descriptor.id,
-            payload: ["module": descriptor.id.rawValue, "providers": String(providers.count)]
-        ))
     }
 
-    /// A module may implement only contracts that name it as their owner, each logic API
-    /// name once (calls are routed by module id and API name), and each screen or journey
-    /// contract once.
+    /// A module may implement one logic contract (calls are routed by module id), and only
+    /// screens that name it as their owner, each screen contract once.
     private static func validate(_ providers: [any ModuleKitProvider], registeredBy module: ModuleIdentifier) throws {
-        var apiNames = Set<String>()
+        var hasLogic = false
         var screenContracts = Set<ObjectIdentifier>()
-        var journeyContracts = Set<ObjectIdentifier>()
 
         for provider in providers {
-            if let logic = provider as? any ModuleKitLogicProvider {
-                let contract = logic.apiType
-                try checkOwner(contract.moduleIdentifier, contract: contract, registeredBy: module)
-                for name in contract.apiNames where !apiNames.insert(name).inserted {
-                    throw ModuleKitError.duplicateProvider("\(module.rawValue).\(name)")
-                }
+            if provider is any ModuleKitLogicContract {
+                guard !hasLogic else { throw ModuleKitError.duplicateProvider("\(module.rawValue) logic") }
+                hasLogic = true
             }
             if let presentation = provider as? any ModuleKitPresentationProvider {
                 let contract = presentation.screenType
                 try checkOwner(contract.moduleIdentifier, contract: contract, registeredBy: module)
                 guard screenContracts.insert(ObjectIdentifier(contract)).inserted else {
-                    throw ModuleKitError.duplicateProvider(String(describing: contract))
-                }
-            }
-            if let journey = provider as? any ModuleKitJourneyProvider {
-                let contract = journey.journeyType
-                try checkOwner(contract.moduleIdentifier, contract: contract, registeredBy: module)
-                guard journeyContracts.insert(ObjectIdentifier(contract)).inserted else {
                     throw ModuleKitError.duplicateProvider(String(describing: contract))
                 }
             }
@@ -108,43 +84,12 @@ public final class ModuleRegistry: ModuleKitRegistry, @unchecked Sendable {
         }
     }
 
-    // MARK: Analytics & events
+    // MARK: Analytics
 
     func record(_ event: ModuleKitAnalyticsEvent) {
         for registered in providers(of: (any ModuleKitAnalyticsProvider).self) {
             registered.provider.log(event)
         }
-    }
-
-    func broadcast(_ event: ModuleKitEvent) {
-        let listeners = locked { subscribers.values.filter { $0.names.isEmpty || $0.names.contains(event.name) } }
-        for listener in listeners {
-            listener.continuation.yield(event)
-        }
-        for registered in providers(of: (any ModuleKitLifecycleProvider).self) {
-            let provider = registered.provider
-            Task { await provider.handle(event) }
-        }
-        record(ModuleKitAnalyticsEvent(
-            name: event.name.rawValue,
-            category: .lifecycle,
-            module: event.source,
-            parameters: event.payload
-        ))
-    }
-
-    func events(named names: Set<ModuleKitEvent.Name>) -> AsyncStream<ModuleKitEvent> {
-        AsyncStream(bufferingPolicy: .bufferingNewest(16)) { continuation in
-            let id = UUID()
-            locked { subscribers[id] = Subscriber(names: names, continuation: continuation) }
-            continuation.onTermination = { [weak self] _ in
-                self?.removeSubscriber(id)
-            }
-        }
-    }
-
-    private func removeSubscriber(_ id: UUID) {
-        locked { _ = subscribers.removeValue(forKey: id) }
     }
 
     // MARK: Lock

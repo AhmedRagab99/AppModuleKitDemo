@@ -1,11 +1,9 @@
 import Foundation
 import ModuleKit
 
-// The runner's copies of the LoginModule and CartModule contracts: what the mocks
-// implement. The runner does not depend on LoginModule or CartModule, so, like any
-// module, it declares the parts it needs with the owners' module ids, API names and data
-// keys. The Runner tab checks them against ECommerceModule's own mirrors
-// (`resolver.verifyContracts(usedBy: ECommerceModule.self)`).
+// The models the mocks answer with. The runner does not depend on LoginModule or CartModule,
+// so, like any module, it declares the models it needs. The mocks answer the same operation
+// names with the same JSON fields as the real modules.
 
 extension ModuleIdentifier {
     static let login: ModuleIdentifier = "LoginModule"
@@ -13,26 +11,6 @@ extension ModuleIdentifier {
 }
 
 // MARK: - Login
-
-enum LoginModuleLogicProviders: String, LogicProviderApis {
-    case currentSession
-    case isAuthenticated
-    case currentUser
-    case accessToken
-    case signIn
-    case signOut
-
-    static let moduleIdentifier: ModuleIdentifier = .login
-
-    var moduleProvidersApisTypes: any ModuleKitModel.Type {
-        switch self {
-        case .currentSession, .signIn: LoginSessionModel.self
-        case .isAuthenticated, .signOut: Bool.self
-        case .currentUser: LoginUserModel.self
-        case .accessToken: String.self
-        }
-    }
-}
 
 struct LoginUserModel: ModuleKitModel, Hashable {
     let id: String
@@ -56,79 +34,7 @@ struct LoginSessionModel: ModuleKitModel, Hashable {
     static let signedOut = LoginSessionModel(user: nil, accessToken: nil, expiresAt: nil)
 }
 
-enum LoginModuleJourneys: String, JourneyProviderApis {
-    case signIn
-
-    static let moduleIdentifier: ModuleIdentifier = .login
-
-    enum DataKeys {
-        static let reason = "login.journey.reason"
-    }
-}
-
-extension ModuleKitEvent.Name {
-    static let sessionDidChange: Self = "login.sessionDidChange"
-    static let cartDidChange: Self = "cart.didChange"
-}
-
-extension ModuleKitResolver {
-    var login: ModuleKitLogicClient<LoginModuleLogicProviders> {
-        logic(LoginModuleLogicProviders.self)
-    }
-}
-
-extension ModuleKitLogicClient where Api == LoginModuleLogicProviders {
-    func currentSession() async -> LoginSessionModel {
-        (try? await execute(.currentSession, as: LoginSessionModel.self)) ?? .signedOut
-    }
-}
-
 // MARK: - Cart
-
-enum CartModuleLogicProviders: String, LogicProviderApis {
-    case addToCart
-    case removeItems
-    case fetchCart
-    case updateQuantity
-    case clearCart
-    case itemCount
-
-    static let moduleIdentifier: ModuleIdentifier = .cart
-
-    var moduleProvidersApisTypes: any ModuleKitModel.Type {
-        switch self {
-        case .addToCart: AddToCartModuleModel.self
-        case .removeItems: String.self
-        case .fetchCart, .updateQuantity, .clearCart: CartSummaryModel.self
-        case .itemCount: Int.self
-        }
-    }
-
-    var requiredAdditionalDataKeys: [String] {
-        switch self {
-        case .addToCart: [DataKeys.item]
-        case .removeItems: [DataKeys.itemIDs]
-        case .updateQuantity: [DataKeys.itemID, DataKeys.quantity]
-        default: []
-        }
-    }
-
-    var additionalDataTypes: [String: any ModuleKitModel.Type] {
-        switch self {
-        case .addToCart: [DataKeys.item: CartItemModel.self]
-        case .removeItems: [DataKeys.itemIDs: [String].self]
-        case .updateQuantity: [DataKeys.itemID: String.self, DataKeys.quantity: Int.self]
-        default: [:]
-        }
-    }
-
-    enum DataKeys {
-        static let item = "cart.item"
-        static let itemIDs = "cart.itemIDs"
-        static let itemID = "cart.itemID"
-        static let quantity = "cart.quantity"
-    }
-}
 
 struct CartItemModel: ModuleKitModel, Hashable {
     let id: String
@@ -159,8 +65,26 @@ struct AddToCartModuleModel: ModuleKitModel, Hashable {
     let message: String
 }
 
-enum CartModulePresentations: String, PresentationProviderApis {
-    case cart
+// MARK: - Calls the Runner tab makes
 
-    static let moduleIdentifier: ModuleIdentifier = .cart
+extension ModuleKitResolver {
+    func currentSession() async -> LoginSessionModel {
+        (try? await execute(module: ModuleIdentifier.login.rawValue, operation: "currentSession").decode(LoginSessionModel.self)) ?? .signedOut
+    }
+
+    func signIn() async {
+        _ = try? await execute(module: ModuleIdentifier.login.rawValue, operation: "signIn")
+    }
+
+    func signOut() async {
+        _ = try? await execute(module: ModuleIdentifier.login.rawValue, operation: "signOut")
+    }
+
+    func cartItemCount() async -> Int {
+        (try? await execute(module: ModuleIdentifier.cart.rawValue, operation: "itemCount").decode(Int.self)) ?? 0
+    }
+
+    func clearCart() async {
+        _ = try? await execute(module: ModuleIdentifier.cart.rawValue, operation: "clearCart")
+    }
 }

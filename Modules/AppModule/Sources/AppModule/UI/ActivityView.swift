@@ -5,7 +5,7 @@ import SwiftUI
 /// Screen 3 (`AppModulePresentations.activity`): every analytics event, live.
 ///
 /// AppModule registered an analytics provider, so it receives the events of all modules,
-/// including the `.logic` events `ModuleKitLogicClient` records for each cross-module call.
+/// including the `.logic` events `resolver.execute` records for each cross-module call.
 struct ActivityView: View {
     @ObservedObject private var store: ActivityStore
     @State private var category: ModuleKitAnalyticsEvent.Category?
@@ -82,8 +82,6 @@ struct ActivityView: View {
         case .screenView: "Screens"
         case .action: "Actions"
         case .logic: "Logic"
-        case .journey: "Journeys"
-        case .lifecycle: "Lifecycle"
         case .error: "Errors"
         }
     }
@@ -101,8 +99,6 @@ private struct ActivityRow: View {
         case .screenView: "rectangle.portrait"
         case .action: "hand.tap"
         case .logic: "arrow.left.arrow.right"
-        case .journey: "point.topleft.down.curvedto.point.bottomright.up"
-        case .lifecycle: "bolt.horizontal"
         case .error: "exclamationmark.triangle"
         }
     }

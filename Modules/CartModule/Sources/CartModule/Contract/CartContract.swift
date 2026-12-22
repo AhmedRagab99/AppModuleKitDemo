@@ -3,65 +3,20 @@ import ModuleKit
 
 // CartModule's public contract: what other modules may ask of it.
 //
-// ECommerce and FoodMarketPlace add items, Payment reads the total, adds add-ons from the
-// payment page and clears the cart after paying, AppModule shows the item count. None of
-// them imports CartModule: each keeps a mirror of the parts it uses in its own
-// `Consumed/CartContract.swift`, with the same module id, API names and data keys.
-// Renaming a case or a key here is a breaking change for those mirrors.
+// Logic: other modules call `resolver.execute(module: "CartModule", operation:, payload:)`
+// and decode the JSON response into their own model, with only the fields they read. Operations (payload → response model):
+//   addToCart      { item: CartItemModel }           → AddToCartModuleModel
+//   removeItems    { itemIDs: [String] }             → String
+//   fetchCart                                        → CartSummaryModel
+//   updateQuantity { itemID: String, quantity: Int } → CartSummaryModel (0 removes the item)
+//   clearCart                                        → CartSummaryModel
+//   itemCount                                        → Int
+// Renaming an operation or a JSON field breaks callers when they run, not when they compile.
+//
+// Cart's screens are its own: other modules never open them.
 
 extension ModuleIdentifier {
     public static let cart: ModuleIdentifier = "CartModule"
-}
-
-// MARK: - Logic
-
-public enum CartModuleLogicProviders: String, LogicProviderApis {
-    case addToCart
-    case removeItems
-    case fetchCart
-    case updateQuantity
-    case clearCart
-    case itemCount
-
-    public static let moduleIdentifier: ModuleIdentifier = .cart
-
-    public var moduleProvidersApisTypes: any ModuleKitModel.Type {
-        switch self {
-        case .addToCart: AddToCartModuleModel.self
-        case .removeItems: String.self
-        case .fetchCart, .updateQuantity, .clearCart: CartSummaryModel.self
-        case .itemCount: Int.self
-        }
-    }
-
-    public var requiredAdditionalDataKeys: [String] {
-        switch self {
-        case .addToCart: [DataKeys.item]
-        case .removeItems: [DataKeys.itemIDs]
-        case .updateQuantity: [DataKeys.itemID, DataKeys.quantity]
-        default: []
-        }
-    }
-
-    public var additionalDataTypes: [String: any ModuleKitModel.Type] {
-        switch self {
-        case .addToCart: [DataKeys.item: CartItemModel.self]
-        case .removeItems: [DataKeys.itemIDs: [String].self]
-        case .updateQuantity: [DataKeys.itemID: String.self, DataKeys.quantity: Int.self]
-        default: [:]
-        }
-    }
-
-    public enum DataKeys {
-        /// `CartItemModel`
-        public static let item = "cart.item"
-        /// `[String]`
-        public static let itemIDs = "cart.itemIDs"
-        /// `String`
-        public static let itemID = "cart.itemID"
-        /// `Int` (0 removes the item)
-        public static let quantity = "cart.quantity"
-    }
 }
 
 // MARK: - Models
@@ -122,7 +77,7 @@ public struct CartSummaryModel: ModuleKitModel, Hashable {
     public static let empty = CartSummaryModel(items: [], ownerUserID: nil, currencyCode: "USD", subtotal: 0, deliveryFee: 0, tax: 0, total: 0)
 }
 
-/// Output of `.addToCart` (the model named in the spec).
+/// Output of `addToCart`.
 public struct AddToCartModuleModel: ModuleKitModel, Hashable {
     public let addedItem: CartItemModel
     public let cart: CartSummaryModel
@@ -144,20 +99,13 @@ public enum CartModulePresentations: String, PresentationProviderApis {
     public static let moduleIdentifier: ModuleIdentifier = .cart
 }
 
-// MARK: - Events
-
-extension ModuleKitEvent.Name {
-    /// payload: `itemCount`, `total`.
-    public static let cartDidChange: Self = "cart.didChange"
-}
-
 // MARK: - Feature flags
 
 extension ModuleKitFeatureFlag {
     public static let cartExpressCheckout = ModuleKitFeatureFlag(
         key: "cart.expressCheckout",
         title: "Express checkout",
-        summary: "Skip the review screen and go straight to payment.",
+        summary: "Skip the review screen and place the order straight away.",
         owner: .cart,
         defaultValue: false
     )
@@ -165,7 +113,6 @@ extension ModuleKitFeatureFlag {
 
 extension ModuleProvidersNameSpace {
     public enum Cart {
-        public typealias Logic = CartModuleLogicProviders
         public typealias Screens = CartModulePresentations
     }
 }

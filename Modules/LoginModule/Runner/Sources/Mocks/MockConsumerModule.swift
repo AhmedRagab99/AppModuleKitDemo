@@ -2,15 +2,15 @@ import ModuleKit
 import NavigationModule
 import SwiftUI
 
-/// A fake module that consumes Login the way Cart, Payment, ECommerce, Food, Telecom and
-/// the App shell do: through its own mirror of Login's contract (ConsumedLoginContract.swift).
+/// A fake module that calls Login the way Cart, ECommerce and the App shell do: by name,
+/// through `resolver.execute`. It does not import LoginModule.
 enum MockConsumerModule: ModuleKitModule {
     static let id: ModuleIdentifier = "MockConsumer"
 
     static let descriptor = ModuleDescriptor(
         id: id,
         displayName: "Mock Consumer",
-        summary: "Runner mock: calls Login's logic and journey like any other module.",
+        summary: "Runner mock: calls Login's logic like any other module.",
         systemImage: "puzzlepiece.extension",
         placement: .hidden
     )
@@ -39,7 +39,6 @@ struct MockConsumerPresentation: ModuleKitPresentationProvider {
 
 /// Every call here is attributed to "MockConsumer" in the Events tab.
 private struct ConsumerPlaygroundView: View {
-    @EnvironmentObject private var router: Router
     @State private var output = "Tap an action."
 
     let resolver: any ModuleKitResolver
@@ -47,29 +46,13 @@ private struct ConsumerPlaygroundView: View {
     var body: some View {
         List {
             Section {
-                Button("Start the sign-in journey") {
-                    Task {
-                        let outcome = await router.startJourney(
-                            LoginModuleJourneys.signIn,
-                            using: [LoginModuleJourneys.DataKeys.reason: "The mock consumer needs you to sign in."]
-                        )
-                        switch outcome {
-                        case .completed(let session): show(session)
-                        case .cancelled: output = "Journey cancelled."
-                        case .failed(let message): output = "Journey failed: \(message)"
-                        }
-                    }
+                ForEach(["currentSession", "isAuthenticated", "currentUser", "accessToken", "signOut"], id: \.self) { operation in
+                    Button(operation) { Task { await run(operation) } }
                 }
             } header: {
-                Text("Journey")
+                Text("Logic")
             } footer: {
-                Text("Payment and Cart start this journey before checkout.")
-            }
-
-            Section("Logic") {
-                ForEach([LoginModuleLogicProviders.currentSession, .isAuthenticated, .currentUser, .accessToken, .signOut], id: \.self) { api in
-                    Button(api.rawValue) { Task { await run(api) } }
-                }
+                Text("Sign in from the Account tab first to see a session.")
             }
 
             Section("Output") {
@@ -81,16 +64,13 @@ private struct ConsumerPlaygroundView: View {
         .moduleNavigationTitle("Mock consumer")
     }
 
-    private func run(_ api: LoginModuleLogicProviders) async {
+    /// Shows the JSON Login answers with, as any caller receives it.
+    private func run(_ operation: String) async {
         do {
-            let result = try await resolver.logic(LoginModuleLogicProviders.self).execute(for: [api])
-            if let value = result[api] { show(value) }
+            let response = try await resolver.execute(module: "LoginModule", operation: operation)
+            output = String(decoding: response.responseModel, as: UTF8.self)
         } catch {
             output = "Error: \(error.localizedDescription)"
         }
-    }
-
-    private func show(_ value: any ModuleKitModel) {
-        output = ModuleKitJSON.prettyString(value)
     }
 }

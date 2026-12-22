@@ -8,7 +8,7 @@ import Testing
 @MainActor
 struct LoginModuleTests {
     /// Registers LoginModule with an in-memory configuration and returns a resolver
-    /// attributed to another module, exactly how Cart or Payment would see Login.
+    /// attributed to another module, exactly how Cart would see Login.
     private func makeConsumer() async throws -> any ModuleKitResolver {
         let registry = ModuleRegistry()
         let providers = LoginModule.makeProviders(resolver: registry.resolver(for: .login), configuration: .inMemory)
@@ -16,58 +16,67 @@ struct LoginModuleTests {
         return registry.resolver(for: "CartModule")
     }
 
+    private func run<Model: Decodable>(_ consumer: any ModuleKitResolver, _ operation: String, as type: Model.Type) async throws -> Model {
+        try await consumer.execute(module: "LoginModule", operation: operation).decode(Model.self)
+    }
+
+    private func signIn(_ consumer: any ModuleKitResolver, password: String = LoginModule.demoCredentials.password) async throws -> LoginSessionModel {
+        try await consumer.execute(module: "LoginModule", operation: "signIn", payload: [
+            "email": LoginModule.demoCredentials.email,
+            "password": password,
+        ]).decode(LoginSessionModel.self)
+    }
+
     @Test("Signed out by default; token access is refused")
     func signedOutByDefault() async throws {
         let consumer = try await makeConsumer()
-        #expect(await consumer.login.isAuthenticated() == false)
+        #expect(try await run(consumer, "isAuthenticated", as: Bool.self) == false)
         await #expect(throws: ModuleKitError.unauthenticated) {
-            _ = try await consumer.login.accessToken()
+            _ = try await run(consumer, "accessToken", as: String.self)
         }
     }
 
-    @Test("Another module signs in through the contract and reads the session")
-    func signInThroughContract() async throws {
+    @Test("Another module signs in through execute and reads the session")
+    func signInThroughExecute() async throws {
         let consumer = try await makeConsumer()
-        let session: LoginSessionModel = try await consumer.login.execute(.signIn, using: [
-            LoginModuleLogicProviders.DataKeys.email: LoginModule.demoCredentials.email,
-            LoginModuleLogicProviders.DataKeys.password: LoginModule.demoCredentials.password,
-        ])
+        let session = try await signIn(consumer)
 
         #expect(session.isAuthenticated)
-        #expect(try await consumer.login.currentUser().fullName == "Alex Morgan")
-        #expect(try await consumer.login.accessToken().hasPrefix("token-"))
+        #expect(try await run(consumer, "currentUser", as: LoginUserModel.self).fullName == "Alex Morgan")
+        #expect(try await run(consumer, "accessToken", as: String.self).hasPrefix("token-"))
+    }
+
+    @Test("An unknown operation fails with its name")
+    func unknownOperation() async throws {
+        let consumer = try await makeConsumer()
+        await #expect(throws: ModuleKitError.unknownOperation(module: "LoginModule", operation: "deleteAccount")) {
+            _ = try await consumer.execute(module: "LoginModule", operation: "deleteAccount")
+        }
     }
 
     @Test("Wrong credentials surface the server message")
     func wrongPassword() async throws {
         let consumer = try await makeConsumer()
         await #expect(throws: (any Error).self) {
-            _ = try await consumer.login.execute(.signIn, using: [
-                LoginModuleLogicProviders.DataKeys.email: LoginModule.demoCredentials.email,
-                LoginModuleLogicProviders.DataKeys.password: "nope",
-            ], as: LoginSessionModel.self)
+            _ = try await signIn(consumer, password: "nope")
         }
-        #expect(await consumer.login.isAuthenticated() == false)
+        #expect(try await run(consumer, "isAuthenticated", as: Bool.self) == false)
     }
 
-    @Test("Sign up, sign out and the sessionDidChange broadcast")
+    @Test("Sign up and sign out through execute")
     func signUpAndOut() async throws {
         let consumer = try await makeConsumer()
-        let events = consumer.events(.sessionDidChange)
-        var iterator = events.makeAsyncIterator()
 
-        let session: LoginSessionModel = try await consumer.login.execute(.signUp, using: [
-            LoginModuleLogicProviders.DataKeys.fullName: "Grace Hopper",
-            LoginModuleLogicProviders.DataKeys.email: "grace@navy.mil",
-            LoginModuleLogicProviders.DataKeys.password: "cobol-1959",
-        ])
+        let session = try await consumer.execute(module: "LoginModule", operation: "signUp", payload: [
+            "fullName": "Grace Hopper",
+            "email": "grace@navy.mil",
+            "password": "cobol-1959",
+        ]).decode(LoginSessionModel.self)
         #expect(session.user?.firstName == "Grace")
-        #expect(await iterator.next()?.payload["isAuthenticated"] == "true")
+        #expect(try await run(consumer, "isAuthenticated", as: Bool.self))
 
-        let signedOut: Bool = try await consumer.login.execute(.signOut)
-        #expect(signedOut)
-        #expect(await iterator.next()?.payload["isAuthenticated"] == "false")
-        #expect(await consumer.login.currentSession() == .signedOut)
+        #expect(try await run(consumer, "signOut", as: Bool.self))
+        #expect(try await run(consumer, "currentSession", as: LoginSessionModel.self) == .signedOut)
     }
 
     @Test("A sign-in that finishes while the session is still loading is kept")
@@ -78,16 +87,13 @@ struct LoginModuleTests {
         let consumer = registry.resolver(for: "CartModule")
 
         // A module asks for the session at launch; the read from disk is slow.
-        async let firstRead = consumer.login.currentSession()
+        async let firstRead = run(consumer, "currentSession", as: LoginSessionModel.self)
         try await Task.sleep(for: .milliseconds(20))
         // Meanwhile the user signs in.
-        _ = try await consumer.login.execute(.signIn, using: [
-            LoginModuleLogicProviders.DataKeys.email: LoginModule.demoCredentials.email,
-            LoginModuleLogicProviders.DataKeys.password: LoginModule.demoCredentials.password,
-        ], as: LoginSessionModel.self)
-        _ = await firstRead
+        _ = try await signIn(consumer)
+        _ = try await firstRead
 
-        #expect(await consumer.login.isAuthenticated())
+        #expect(try await run(consumer, "isAuthenticated", as: Bool.self))
     }
 }
 

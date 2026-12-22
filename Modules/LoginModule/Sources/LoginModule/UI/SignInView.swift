@@ -37,33 +37,24 @@ final class SignInViewModel: ObservableObject {
     }
 }
 
-/// Screen 1: sign in. Used inside the account tab, as a pushed screen and as the sign-in journey.
+/// Screen 1: sign in. Used inside the account tab and as a pushed screen (deep link).
 struct SignInView: View {
     @EnvironmentObject private var router: Router
     @StateObject private var model: SignInViewModel
 
     private let dependencies: LoginDependencies
-    private let reason: String?
     private let onAuthenticated: (@MainActor (LoginSessionModel) -> Void)?
-    private let onCancel: (@MainActor () -> Void)?
 
-    init(
-        dependencies: LoginDependencies,
-        reason: String? = nil,
-        onAuthenticated: (@MainActor (LoginSessionModel) -> Void)? = nil,
-        onCancel: (@MainActor () -> Void)? = nil
-    ) {
+    init(dependencies: LoginDependencies, onAuthenticated: (@MainActor (LoginSessionModel) -> Void)? = nil) {
         self.dependencies = dependencies
-        self.reason = reason
         self.onAuthenticated = onAuthenticated
-        self.onCancel = onCancel
         _model = StateObject(wrappedValue: SignInViewModel(useCases: dependencies.useCases))
     }
 
     var body: some View {
         Form {
             Section {
-                LoginHeader(title: "Welcome back", message: reason ?? "Sign in once and every module knows who you are.")
+                LoginHeader(title: "Welcome back", message: "Sign in once and every module knows who you are.")
             }
 
             Section("Account") {
@@ -111,13 +102,6 @@ struct SignInView: View {
                 SignUpView(dependencies: dependencies, onAuthenticated: finish)
             case .forgotPassword:
                 ForgotPasswordView(dependencies: dependencies)
-            }
-        }
-        .toolbar {
-            if let onCancel {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", action: onCancel)
-                }
             }
         }
         .task { dependencies.resolver.trackScreen("Login.SignIn") }

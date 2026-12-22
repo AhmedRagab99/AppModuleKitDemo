@@ -20,7 +20,7 @@ public struct RoutedNavigationStack<Root: View>: View {
                 destination.makeView(resolver: router.resolver)
             }
         }
-        .sheet(item: $router.sheet, onDismiss: { router.sheetDidDismiss() }) { sheet in
+        .sheet(item: $router.sheet) { sheet in
             sheet.content
         }
         .environmentObject(router)

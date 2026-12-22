@@ -22,7 +22,7 @@ struct SignUpView: View {
     var body: some View {
         Form {
             Section {
-                LoginHeader(title: "Create your account", message: "One account for shopping, food, telecom and payments.")
+                LoginHeader(title: "Create your account", message: "One account for every module.")
             }
             Section("Profile") {
                 TextField("Full name", text: $fullName)

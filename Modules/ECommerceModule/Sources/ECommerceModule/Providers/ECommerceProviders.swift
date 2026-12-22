@@ -2,43 +2,46 @@ import Foundation
 import ModuleKit
 import SwiftUI
 
-typealias ECommerceKeys = ECommerceModuleLogicProviders.DataKeys
-
-/// ECommerceModule's implementation of `ECommerceModuleLogicProviders`.
-struct ECommerceModuleKitLogicProviderImpl: ModuleKitLogicProvider {
+/// ECommerceModule's logic. Other modules run it with
+/// `resolver.execute(module: "ECommerceModule", operation: "featuredProducts")` and decode the
+/// response into their own model. The operations are listed in
+/// `Contract/ECommerceContract.swift`.
+struct ECommerceLogic: ModuleKitLogicContract {
     let dependencies: ECommerceDependencies
 
-    func execute(
-        for providers: [ECommerceModuleLogicProviders],
-        using additionalData: ModuleKitAdditionalData
-    ) async throws -> ModuleKitLogicResult<ECommerceModuleLogicProviders> {
-        var result = ModuleKitLogicResult<ECommerceModuleLogicProviders>()
-        for provider in providers {
-            switch provider {
-            case .featuredProducts:
-                result[provider] = try await dependencies.catalog.featured()
-            case .productDetails:
-                result[provider] = try await dependencies.catalog.product(id: additionalData.value(for: ECommerceKeys.productID))
-            case .searchProducts:
-                result[provider] = try await dependencies.catalog.search(additionalData.value(for: ECommerceKeys.query))
-            }
+    private enum Operation: String {
+        case featuredProducts, productDetails, searchProducts
+    }
+
+    private struct ProductDetailsInput: Decodable {
+        let productID: String
+    }
+
+    private struct SearchInput: Decodable {
+        let query: String
+    }
+
+    func execute(module: String, operation: String, payload: Data) async throws -> ModuleKitLogicResponse {
+        guard let known = Operation(rawValue: operation) else {
+            throw ModuleKitError.unknownOperation(module: module, operation: operation)
         }
-        return result
+        let context = "\(module).\(operation)"
+        let model: any Encodable
+        switch known {
+        case .featuredProducts:
+            model = try await dependencies.catalog.featured()
+        case .productDetails:
+            let input = try ModuleKitJSON.decode(ProductDetailsInput.self, from: payload, context: context)
+            model = try await dependencies.catalog.product(id: input.productID)
+        case .searchProducts:
+            let input = try ModuleKitJSON.decode(SearchInput.self, from: payload, context: context)
+            model = try await dependencies.catalog.search(input.query)
+        }
+        return try ModuleKitLogicResponse(module: module, model: model)
     }
 }
 
 /// Screens and deep links of ECommerceModule.
-/// Reacts to app-wide events broadcast by other modules.
-struct ECommerceModuleLifecycleProvider: ModuleKitLifecycleProvider {
-    let dependencies: ECommerceDependencies
-
-    func handle(_ event: ModuleKitEvent) async {
-        if event.name == .cachesDidClear {
-            await dependencies.catalog.reset()
-        }
-    }
-}
-
 struct ECommerceModulePresentationProvider: ModuleKitPresentationProvider, ModuleKitDeepLinkProvider {
     let dependencies: ECommerceDependencies
 

@@ -14,7 +14,8 @@ public protocol RequestInterceptor: Sendable {
 /// ```swift
 /// ClosureInterceptor { request in
 ///     var request = request
-///     request.setValue("Bearer \(try await resolver.login.accessToken())", forHTTPHeaderField: "Authorization")
+///     let token = try await resolver.execute(module: "LoginModule", operation: "accessToken").decode(String.self)
+///     request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 ///     return request
 /// }
 /// ```

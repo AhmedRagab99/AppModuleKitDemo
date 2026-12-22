@@ -70,39 +70,28 @@ struct ProductRow: View {
     }
 }
 
-/// Toolbar button that shows the cart count from CartModule and opens CartModule's screen.
-struct CartToolbarButton: View {
-    @EnvironmentObject private var router: Router
+/// The cart's item count, from CartModule's `itemCount` logic. Reloads each time it appears.
+struct CartCountBadge: View {
     @State private var count = 0
 
     let dependencies: ECommerceDependencies
 
     var body: some View {
-        Button {
-            router.push(screen: CartModulePresentations.cart)
-        } label: {
-            Image(systemName: count > 0 ? "cart.fill" : "cart")
-                .overlay(alignment: .topTrailing) {
-                    if count > 0 {
-                        Text("\(count)")
-                            .font(.caption2.bold())
-                            .foregroundStyle(.white)
-                            .padding(4)
-                            .background(Circle().fill(.red))
-                            .offset(x: 10, y: -10)
-                    }
+        Image(systemName: count > 0 ? "cart.fill" : "cart")
+            .overlay(alignment: .topTrailing) {
+                if count > 0 {
+                    Text("\(count)")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.white)
+                        .padding(4)
+                        .background(Circle().fill(.red))
+                        .offset(x: 10, y: -10)
                 }
-        }
-        .disabled(!dependencies.cart.isAvailable)
-        .task {
-            await refresh()
-            for await _ in dependencies.resolver.events(.cartDidChange) {
-                await refresh()
             }
-        }
-    }
-
-    private func refresh() async {
-        count = (try? await dependencies.cart.execute(.itemCount, as: Int.self)) ?? 0
+            .opacity(dependencies.resolver.isRegistered(.cart) ? 1 : 0.4)
+            .accessibilityLabel("\(count) items in your cart")
+            .task {
+                count = (try? await dependencies.resolver.execute(module: "CartModule", operation: "itemCount").decode(Int.self)) ?? 0
+            }
     }
 }

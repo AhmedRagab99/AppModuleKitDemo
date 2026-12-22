@@ -1,5 +1,5 @@
 # SPM runner for LoginModule: the real module, mock host providers and a mock consumer
-# module that calls Login the way Cart, Payment and the others do.
+# module that calls Login the way Cart, ECommerce and the shell do.
 # Regenerate with `xcodegen generate` (from this folder) after editing.
 # Needs the sibling ModuleKit and NavigationModule checkouts (the superproject's Modules/ folder).
 name: LoginModuleRunner

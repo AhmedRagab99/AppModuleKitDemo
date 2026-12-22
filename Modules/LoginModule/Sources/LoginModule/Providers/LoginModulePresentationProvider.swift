@@ -31,25 +31,3 @@ struct LoginModulePresentationProvider: ModuleKitPresentationProvider, ModuleKit
         }
     }
 }
-
-/// The sign-in journey any module can start with `router.startJourney(LoginModuleJourneys.signIn)`.
-struct LoginModuleJourneyProvider: ModuleKitJourneyProvider {
-    let dependencies: LoginDependencies
-
-    @MainActor
-    func makeJourney(
-        _ journey: LoginModuleJourneys,
-        using additionalData: ModuleKitAdditionalData,
-        completion: @escaping @MainActor (ModuleKitJourneyOutcome) -> Void
-    ) -> AnyView {
-        switch journey {
-        case .signIn:
-            AnyView(SignInView(
-                dependencies: dependencies,
-                reason: additionalData.optionalValue(for: LoginModuleJourneys.DataKeys.reason),
-                onAuthenticated: { completion(.completed($0)) },
-                onCancel: { completion(.cancelled) }
-            ))
-        }
-    }
-}

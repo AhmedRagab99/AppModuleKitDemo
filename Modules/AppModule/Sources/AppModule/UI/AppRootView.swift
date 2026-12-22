@@ -30,12 +30,10 @@ struct AppRootView: View {
                 return .handled
             })
             .onOpenURL { url in navigation.open(url) }
+            // No events: the badge reloads when the user switches section or comes back to the app.
+            .onChange(of: navigation.selection) { _ in Task { await refreshCartCount() } }
             .onChange(of: scenePhase) { phase in
-                switch phase {
-                case .active: resolver.broadcast(.appDidBecomeActive)
-                case .background: resolver.broadcast(.appDidEnterBackground)
-                default: break
-                }
+                if phase == .active { Task { await refreshCartCount() } }
             }
             .alert(
                 "Link not supported",
@@ -54,10 +52,6 @@ struct AppRootView: View {
                     navigation.open(url)
                 }
                 await refreshCartCount()
-                // Cart logic, called through its contract: the shell never imports CartModule.
-                for await _ in resolver.events(.cartDidChange, .sessionDidChange) {
-                    await refreshCartCount()
-                }
             }
     }
 
@@ -92,7 +86,7 @@ struct AppRootView: View {
 
     private func sidebarRow(_ section: ShellSection) -> some View {
         Label(title(of: section), systemImage: systemImage(of: section))
-            .badge(section == .module(.cart) ? cartCount : 0)
+            .badge(section == .module("CartModule") ? cartCount : 0)
             .tag(section)
     }
     #else
@@ -101,7 +95,7 @@ struct AppRootView: View {
             ForEach(navigation.tabs) { section in
                 stack(for: section)
                     .tabItem { Label(title(of: section), systemImage: systemImage(of: section)) }
-                    .badge(section == .module(.cart) ? cartCount : 0)
+                    .badge(section == .module("CartModule") ? cartCount : 0)
                     .tag(section)
             }
         }
@@ -148,9 +142,9 @@ struct AppRootView: View {
         }
     }
 
+    /// Cart's `itemCount` logic, run by name: the shell never imports CartModule.
     private func refreshCartCount() async {
-        let cart = resolver.logic(CartModuleLogicProviders.self)
-        guard cart.isAvailable else { return }
-        cartCount = (try? await cart.execute(.itemCount, as: Int.self)) ?? 0
+        guard resolver.isRegistered("CartModule") else { return }
+        cartCount = (try? await resolver.execute(module: "CartModule", operation: "itemCount").decode(Int.self)) ?? 0
     }
 }

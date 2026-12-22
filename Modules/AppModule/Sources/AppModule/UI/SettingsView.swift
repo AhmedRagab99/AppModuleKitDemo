@@ -43,11 +43,8 @@ struct SettingsView: View {
             resolver.trackScreen("App.Settings")
             reloadFlags()
             cacheSize = DiskCacheStore.totalSize()
-            appInfo = try? await resolver.logic(AppModuleLogicProviders.self).execute(.appInfo, as: AppInfoModel.self)
+            appInfo = try? await resolver.execute(module: ModuleIdentifier.app.rawValue, operation: "appInfo").decode(AppInfoModel.self)
             await loadSession()
-            for await _ in resolver.events(.sessionDidChange) {
-                await loadSession()
-            }
         }
     }
 
@@ -64,13 +61,13 @@ struct SettingsView: View {
             } else {
                 Text("Signed out").foregroundStyle(.secondary)
                 Button("Sign in") {
-                    Task { _ = await router.startJourney(LoginModuleJourneys.signIn) }
+                    router.push(ModuleKitDestination.entry(of: "LoginModule"))
                 }
             }
         } header: {
             Text("Account")
         } footer: {
-            Text("Signing out goes through LoginModuleLogicProviders.signOut. Every module hears login.sessionDidChange and refreshes.")
+            Text("Signing out runs LoginModule's signOut operation through resolver.execute. Other screens read the session again when they appear.")
         }
     }
 
@@ -129,13 +126,11 @@ struct SettingsView: View {
             Button("Clear cached data", role: .destructive) {
                 DiskCacheStore.removeAllNamespaces()
                 cacheSize = DiskCacheStore.totalSize()
-                // Modules drop their in-memory state through their lifecycle providers.
-                resolver.broadcast(.cachesDidClear)
             }
         } header: {
             Text("Storage")
         } footer: {
-            Text("Modules cache with CachingModule (shared). Clearing broadcasts app.cachesDidClear.")
+            Text("Modules cache with CachingModule (shared). Data a module keeps in memory is read again after a relaunch.")
         }
     }
 
@@ -171,12 +166,12 @@ struct SettingsView: View {
     // MARK: Login
 
     private func loadSession() async {
-        session = await resolver.login.currentSession()
+        session = (try? await resolver.execute(module: "LoginModule", operation: "currentSession").decode(LoginSessionModel.self)) ?? .signedOut
     }
 
     private func signOut() async {
         isWorking = true
-        _ = try? await resolver.login.execute(.signOut, as: Bool.self)
+        _ = try? await resolver.execute(module: "LoginModule", operation: "signOut")
         isWorking = false
         await loadSession()
     }

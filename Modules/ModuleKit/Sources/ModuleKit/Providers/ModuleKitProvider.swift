@@ -19,16 +19,7 @@ public protocol ModuleKitModule {
     ///
     /// `resolver` is scoped to this module. Implementations keep it and resolve other
     /// modules' providers lazily, at call time, so registration order never matters
-    /// and cycles (Cart ⇄ Payment) are fine.
+    /// and cycles (Cart ⇄ ECommerce) are fine.
     @MainActor
     static func makeProviders(resolver: any ModuleKitResolver) -> [any ModuleKitProvider]
-
-    /// The other modules' contracts this module uses through its mirrors (`Consumed/`).
-    /// Hosts and tests check them against the registered owners with
-    /// `resolver.verifyContracts(usedBy:)`.
-    static var consumedContracts: [ModuleKitContractUsage] { get }
-}
-
-extension ModuleKitModule {
-    public static var consumedContracts: [ModuleKitContractUsage] { [] }
 }

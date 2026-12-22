@@ -2,14 +2,14 @@ import ModuleKit
 import NavigationModule
 import SwiftUI
 
-/// Screen 3: delivery details from LoginModule, totals, then PaymentModule's checkout journey.
+/// Screen 3: delivery details from LoginModule, totals, then the order is placed.
 struct CheckoutReviewView: View {
     @EnvironmentObject private var router: Router
     @State private var cart: CartSummaryModel = .empty
     @State private var user: LoginUserModel?
-    @State private var receipt: PaymentReceiptModel?
+    @State private var order: CheckoutCoordinator.Order?
     @State private var errorMessage: String?
-    @State private var isPaying = false
+    @State private var isPlacing = false
 
     let dependencies: CartDependencies
 
@@ -17,8 +17,8 @@ struct CheckoutReviewView: View {
 
     var body: some View {
         Form {
-            if let receipt {
-                confirmation(receipt)
+            if let order {
+                confirmation(order)
             } else {
                 deliverySection
 
@@ -36,17 +36,17 @@ struct CheckoutReviewView: View {
 
                 Section {
                     Button {
-                        Task { await pay() }
+                        Task { await placeOrder() }
                     } label: {
                         HStack {
                             Spacer()
-                            if isPaying { ProgressView() } else { Text("Pay \(cart.total.money(cart.currencyCode))").bold() }
+                            if isPlacing { ProgressView() } else { Text("Place order · \(cart.total.money(cart.currencyCode))").bold() }
                             Spacer()
                         }
                     }
-                    .disabled(cart.isEmpty || isPaying)
+                    .disabled(cart.isEmpty || isPlacing)
                 } footer: {
-                    Text("Payment is handled by PaymentModule, resolved at runtime through ModuleKit.")
+                    Text("The delivery details come from LoginModule's currentUser logic, run by name through ModuleKit.")
                 }
             }
         }
@@ -68,29 +68,19 @@ struct CheckoutReviewView: View {
                     Text(user.phoneNumber).font(.caption).foregroundStyle(.secondary)
                 }
             } else {
-                Button {
-                    Task {
-                        _ = await router.startJourney(
-                            LoginModuleJourneys.signIn,
-                            using: [LoginModuleJourneys.DataKeys.reason: "Sign in to use your delivery address."]
-                        )
-                        await reload()
-                    }
-                } label: {
-                    Label("Sign in to see your delivery address", systemImage: "person.crop.circle.badge.questionmark")
-                }
+                Label("Sign in from the Account screen to see your delivery address.", systemImage: "person.crop.circle.badge.questionmark")
+                    .foregroundStyle(.secondary)
             }
         }
     }
 
-    private func confirmation(_ receipt: PaymentReceiptModel) -> some View {
+    private func confirmation(_ order: CheckoutCoordinator.Order) -> some View {
         Section {
             VStack(spacing: 10) {
                 Image(systemName: "checkmark.seal.fill").font(.system(size: 52)).foregroundStyle(.green)
-                Text("Payment successful").font(.title3.bold())
-                Text("\(receipt.amount.money(receipt.currencyCode)) paid with \(receipt.methodTitle)")
+                Text("Order placed").font(.title3.bold())
+                Text("\(order.itemCount) items · \(order.total.money(order.currencyCode))")
                     .foregroundStyle(.secondary)
-                Text("Receipt \(receipt.id)").font(.caption.monospaced()).foregroundStyle(.secondary)
                 Button("Done") { router.popToRoot() }
                     .buttonStyle(.borderedProminent)
                     .padding(.top, 6)
@@ -102,18 +92,16 @@ struct CheckoutReviewView: View {
 
     private func reload() async {
         cart = await dependencies.fetchCart.fetchCart()
-        user = try? await resolver.login.currentUser()
+        user = try? await resolver.execute(module: "LoginModule", operation: "currentUser").decode(LoginUserModel.self)
     }
 
-    private func pay() async {
-        isPaying = true
+    private func placeOrder() async {
+        isPlacing = true
         errorMessage = nil
-        defer { isPaying = false }
-        switch await CheckoutCoordinator(resolver: resolver).checkout(using: router) {
-        case .paid(let receipt):
-            self.receipt = receipt
-        case .cancelled:
-            break
+        defer { isPlacing = false }
+        switch await CheckoutCoordinator(dependencies: dependencies).checkout() {
+        case .placed(let order):
+            self.order = order
         case .failed(let message):
             errorMessage = message
         }

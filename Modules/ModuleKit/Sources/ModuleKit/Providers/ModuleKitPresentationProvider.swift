@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// The screens a module can show to other modules (its public navigation surface).
+/// The screens of one module. Only that module opens them: other modules never name
+/// another module's screens. A host shows a module's entry screen (tabs, launchers),
+/// and deep links, widgets and search results carry the module's own screens.
 ///
-/// Screens are `Codable`: a module that opens another module's screen declares its own
-/// copy of the enum (same cases, same associated values), and the registry converts it to
-/// the owner's enum through JSON. Copy the declaration as it is: a `String` enum encodes
-/// as `"cart"`, an enum without raw values as `{"cart":{}}`.
+/// Screens are `Encodable` so a destination can name them (`"cart"`,
+/// `{"productDetail":{"productID":"p-1"}}`) for equality and analytics.
 public protocol PresentationProviderApis: Codable, Hashable, Sendable {
     static var moduleIdentifier: ModuleIdentifier { get }
 }
@@ -30,16 +30,10 @@ extension ModuleKitPresentationProvider {
 
     public var screenType: any PresentationProviderApis.Type { Screen.self }
 
-    /// `true` when `screen` (the provider's own type or a copy of it) is one of its screens.
-    public func accepts(_ screen: some PresentationProviderApis) -> Bool {
-        ModuleKitCodableBridge.canConvert(screen, to: Screen.self)
-    }
-
-    /// Draws `screen` when it is one of this provider's screens, given either as the
-    /// provider's own type or as another module's copy of it. `nil` otherwise.
+    /// Draws `screen` when it is one of this provider's screens, `nil` otherwise.
     @MainActor
-    public func makeView(converting screen: some PresentationProviderApis) -> AnyView? {
-        guard let own = try? ModuleKitCodableBridge.convert(screen, to: Screen.self, context: "") else { return nil }
+    public func makeView(ifOwn screen: some PresentationProviderApis) -> AnyView? {
+        guard let own = screen as? Screen else { return nil }
         return makeView(for: own)
     }
 }
@@ -48,11 +42,10 @@ extension ModuleKitPresentationProvider {
 
 /// A screen of *any* module, usable as a `NavigationStack` path value.
 ///
-/// It is created from a typed screen (`ModuleKitDestination(CartModulePresentations.cart)`)
-/// and resolved through the registry when it is shown, so the pushing module never
-/// imports the module that draws the screen. Two destinations are equal when they name
-/// the same module and their screens encode to the same JSON, so a module's own screen
-/// and another module's copy of it compare equal.
+/// A module creates it from one of its own screens (`ModuleKitDestination(CartModulePresentations.cart)`)
+/// for a deep link, widget or search result, and the host shows it without importing the
+/// module: the registry finds the provider when the screen is shown. Two destinations are
+/// equal when they name the same module and their screens encode to the same JSON.
 public struct ModuleKitDestination: Hashable, Identifiable, @unchecked Sendable {
     public let module: ModuleIdentifier
     /// The screen as compact JSON (`"cart"`, `{"productDetail":{"productID":"p-1"}}`).

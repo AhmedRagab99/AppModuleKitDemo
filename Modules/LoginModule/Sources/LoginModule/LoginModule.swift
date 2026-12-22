@@ -30,9 +30,8 @@ public enum LoginModule: ModuleKitModule {
     public static func makeProviders(resolver: any ModuleKitResolver, configuration: LoginModuleConfiguration) -> [any ModuleKitProvider] {
         let dependencies = LoginDependencies(resolver: resolver, configuration: configuration)
         return [
-            LoginModuleKitLogicProviderImpl(useCases: dependencies.useCases),
+            LoginLogic(useCases: dependencies.useCases),
             LoginModulePresentationProvider(dependencies: dependencies),
-            LoginModuleJourneyProvider(dependencies: dependencies),
         ]
     }
 }

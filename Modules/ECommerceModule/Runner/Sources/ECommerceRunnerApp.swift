@@ -73,12 +73,10 @@ struct ECommerceRunnerView: View {
 
 /// Controls for the mocks, plus everything the module reported through analytics.
 struct RunnerControlsView: View {
-    @EnvironmentObject private var router: Router
     @ObservedObject var runner: ECommerceRunner
     @ObservedObject private var eventLog: RunnerEventLog
     @State private var session: LoginSessionModel = .signedOut
     @State private var cartCount = 0
-    @State private var contracts = ModuleKitContractReport()
 
     init(runner: ECommerceRunner) {
         self.runner = runner
@@ -96,37 +94,22 @@ struct RunnerControlsView: View {
             } header: {
                 Text("Registered")
             } footer: {
-                Text("Mock Login and Mock Cart are registered under LoginModule and CartModule, the owners of those contracts.")
-            }
-
-            Section {
-                if contracts.isCompatible {
-                    Label("The mocks match every contract ECommerceModule uses", systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(.green)
-                }
-                ForEach(contracts.problems, id: \.self) { problem in
-                    Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                }
-            } header: {
-                Text("Contract check")
-            } footer: {
-                Text("ECommerceModule calls Login and Cart through its own mirrors of their contracts. This checks those mirrors against the mocks.")
+                Text("Mock Login and Mock Cart are registered under LoginModule and CartModule, so ECommerce's resolver.execute calls reach them.")
             }
 
             Section("Mock Login") {
                 LabeledContent("Session", value: session.user?.fullName ?? "Signed out")
                 if session.isAuthenticated {
-                    Button("Sign out") { Task { _ = try? await resolver.login.execute(.signOut, as: Bool.self) } }
+                    Button("Sign out") { Task { await resolver.signOut(); await refresh() } }
                 } else {
-                    Button("Sign in") { Task { _ = await router.startJourney(LoginModuleJourneys.signIn) } }
+                    Button("Sign in as \(MockSessionStore.shopper.fullName)") { Task { await resolver.signIn(); await refresh() } }
                 }
             }
 
             Section("Mock Cart") {
                 LabeledContent("Items", value: "\(cartCount)")
-                Button("Open cart") { router.push(screen: CartModulePresentations.cart) }
                 Button("Empty cart", role: .destructive) {
-                    Task { _ = try? await resolver.logic(CartModuleLogicProviders.self).execute(.clearCart, as: CartSummaryModel.self) }
+                    Task { await resolver.clearCart(); await refresh() }
                 }
             }
 
@@ -140,17 +123,11 @@ struct RunnerControlsView: View {
             }
         }
         .moduleNavigationTitle("Runner")
-        .task {
-            contracts = resolver.verifyContracts(usedBy: ECommerceModule.self)
-            await refresh()
-            for await _ in resolver.events(.sessionDidChange, .cartDidChange) {
-                await refresh()
-            }
-        }
+        .task { await refresh() }
     }
 
     private func refresh() async {
-        session = await resolver.login.currentSession()
-        cartCount = (try? await resolver.logic(CartModuleLogicProviders.self).execute(.itemCount, as: Int.self)) ?? 0
+        session = await resolver.currentSession()
+        cartCount = await resolver.cartItemCount()
     }
 }

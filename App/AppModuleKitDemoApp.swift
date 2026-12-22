@@ -1,11 +1,8 @@
 import AppModule
 import CartModule
 import ECommerceModule
-import FoodMarketPlaceModule
 import LoginModule
-import PaymentModule
 import SwiftUI
-import TelecomModule
 
 /// The Application: the only place that names every feature module.
 ///
@@ -21,10 +18,7 @@ struct AppModuleKitDemoApp: App {
         let bootstrap = AppModuleBootstrap(modules: [
             LoginModule.self,
             CartModule.self,
-            PaymentModule.self,
             ECommerceModule.self,
-            FoodMarketPlaceModule.self,
-            TelecomModule.self,
         ])
         _bootstrap = StateObject(wrappedValue: bootstrap)
     }
