@@ -12,9 +12,8 @@ settings:
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
-# Every module is its own Swift package: a git submodule at the top of this repository that
-# points at the modules/<Name> branch of this same repository. The app links the feature modules and
-# AppModule; ModuleKit and the shared modules come with them.
+# Every module is its own Swift package in a folder at the top of this repository. The app
+# links the feature modules and AppModule; ModuleKit and the shared modules come with them.
 packages:
   AppModule:
     path: AppModule

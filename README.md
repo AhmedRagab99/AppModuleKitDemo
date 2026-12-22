@@ -1,20 +1,20 @@
 # AppModuleKit Demo
 
 An iOS super-app (iOS 16+) built from independent Swift packages. Each feature is its own
-module with its own history on its own branch, linked here as a git submodule. Modules never import
+module: its own Swift package in its own folder of this monorepo. Modules never import
 each other: the only thing one module asks of another is its **logic**, run by name through
 **ModuleKit**, the interface library every module depends on. Each module shows only its
 own screens.
 
-Everything lives in this one repository. `main` holds the app; each module lives on its
-own branch, `modules/<Name>`, with its own history, and is linked into `main` as the
-submodule `<Name>`, which points back at this same repository:
+Everything lives in this one repository, on the same commits: the app and every module are
+folders of `main`. To work on part of it, check out only the modules you need with git sparse
+checkout (`scripts/modules.sh use CartModule`), the monorepo way of picking a few modules
+without separate repositories or submodules:
 
 ```text
-main                     →  App/, project.yml, scripts/, ModuleKit/, CartModule/, … (submodule links)
-modules/ModuleKit        →  the ModuleKit package   ← ModuleKit points here
-modules/CartModule       →  the CartModule package  ← CartModule points here
-…                           one branch per module
+git clone                          →  the app and every module folder
+scripts/modules.sh use CartModule  →  only CartModule and the modules it depends on
+scripts/modules.sh app             →  App/ and every module (what the app needs to build)
 ```
 
 ## Contents
@@ -29,7 +29,7 @@ modules/CartModule       →  the CartModule package  ← CartModule points here
 - [SPM runners](#spm-runners)
 - [Deep links and feature flags](#deep-links-and-feature-flags)
 - [Adding a module](#adding-a-module)
-- [Module branches and submodules](#module-branches-and-submodules)
+- [Module folders and sparse checkout](#module-folders-and-sparse-checkout)
 
 ## Quick start
 
@@ -37,15 +37,14 @@ Requirements: Xcode 16 or later, [XcodeGen](https://github.com/yonaskolb/XcodeGe
 (`brew install xcodegen`).
 
 ```bash
-git clone --recurse-submodules https://github.com/AhmedRagab99/AppModuleKitDemo.git
+git clone https://github.com/AhmedRagab99/AppModuleKitDemo.git
 cd AppModuleKitDemo
 xcodegen generate          # creates AppModuleKitDemo.xcodeproj from project.yml
 open AppModuleKitDemo.xcodeproj
 ```
 
-Already cloned without `--recurse-submodules`? Run `git submodule update --init`. The app
-builds every module from its folder, so it needs all of them checked out. To work
-on a module, see [Module branches and submodules](#module-branches-and-submodules).
+The app builds every module from its folder. To work on a few modules only, see
+[Module folders and sparse checkout](#module-folders-and-sparse-checkout).
 
 Run the **AppModuleKit** scheme on an iPhone simulator. To sign in, open **Account** from
 the home screen and tap **Use the demo account** (`demo@appmodulekit.dev` / `password123`).
@@ -64,12 +63,12 @@ xcrun simctl launch booted dev.appmodulekit.demo -openURL appmodulekit://cart
 ## Repository layout
 
 ```text
-AppModuleKitDemo/                 ← this repo, branch main: the Application
+AppModuleKitDemo/                 ← this repo: the Application and every module
 ├── App/                          ← @main app: lists the modules and hands them to AppModule
 ├── project.yml                   ← XcodeGen spec (iOS target, links the module folders by path)
-├── .gitmodules                   ← one submodule per module → this repo, modules/<Name>
+├── scripts/modules.sh            ← sparse checkout: pick the modules in your working tree
 ├── scripts/test-all.sh           ← tests every checked-out module on an iOS simulator
-│                                   every folder below is a submodule (branch modules/<Name>):
+│                                   one folder per module, each its own Swift package:
 ├── ModuleKit/                    ← interfaces: provider protocols, registry, routing
 ├── CachingModule/                ← shared: memory/disk cache, preferences
 ├── NetworkingModule/             ← shared: API client, stub transport
@@ -442,89 +441,46 @@ settings list every registered module's flags and can override them: `cart.expre
    other providers and a `ModuleKitModule` entry type.
 4. To use another module, call `resolver.execute(module:operation:payload:)` and decode the
    response into a model in your `Domain/` folder that holds only the fields you read.
-5. Put it on its own branch of this repository and link it into `main` as a submodule:
-
-   ```bash
-   cd /path/to/NewModule                     # the package, as its own git repo
-   git init -b modules/NewModule && git add -A && git commit -m "Add NewModule"
-   git push https://github.com/AhmedRagab99/AppModuleKitDemo.git modules/NewModule
-   cd /path/to/AppModuleKitDemo
-   git submodule add -b modules/NewModule https://github.com/AhmedRagab99/AppModuleKitDemo.git NewModule
-   ```
-
+5. Add its folder at the top of the repository, next to the other modules.
 6. Add it to `project.yml` (`packages` with `path: NewModule`, and the target's
-   `dependencies`), to the module list in `scripts/test-all.sh`, and to the module list in
-   `App/AppModuleKitDemoApp.swift`.
+   `dependencies`), to the module lists in `scripts/modules.sh` and `scripts/test-all.sh`,
+   and to the module list in `App/AppModuleKitDemoApp.swift`.
 
-## Module branches and submodules
+## Module folders and sparse checkout
 
-There is one repository, <https://github.com/AhmedRagab99/AppModuleKitDemo>. Each module
-is a branch of it, and `main` links each branch in as a submodule:
+Every module is a folder at the top of `main`, and each folder is its own Swift package
+(`CartModule/Package.swift`). Modules depend on their siblings by path
+(`.package(path: "../ModuleKit")`), and the app's `project.yml` links them the same way
+(`path: CartModule`). There is one history: a change that touches ModuleKit and CartModule is
+one commit, reviewed and reverted together.
 
-| Submodule folder on `main` | Branch |
-| --- | --- |
-| `ModuleKit` | `modules/ModuleKit` |
-| `CachingModule` | `modules/CachingModule` |
-| `NetworkingModule` | `modules/NetworkingModule` |
-| `NavigationModule` | `modules/NavigationModule` |
-| `LoginModule` | `modules/LoginModule` |
-| `CartModule` | `modules/CartModule` |
-| `ECommerceModule` | `modules/ECommerceModule` |
-| `AppModule` | `modules/AppModule` |
+### Check out only the modules you work on
 
-A module branch holds only that package (`Package.swift` at its root), and its history is
-the module's own. Modules depend on their siblings by path (`../ModuleKit`), which resolves
-because the submodules sit side by side at the top of the repository.
-
-Why the app uses paths and not the repository URL: SwiftPM identifies a remote package by
-its URL, so it can load only one package from one repository. Eight packages in one
-repository can only be consumed from their checked-out folders.
-
-### Clone only what you need
-
-A plain `git clone` (no `--recurse-submodules`) gets only `main`, with empty module
-folders. Then check out just the modules you need:
+Git's sparse checkout keeps the repository whole but puts only the folders you choose in your
+working tree. `scripts/modules.sh` picks the folders for you, adding the sibling modules
+each one depends on (read from its `Package.swift`):
 
 ```bash
-git submodule update --init ModuleKit                 # one module
-git submodule update --init CartModule ModuleKit \
-  CachingModule NavigationModule             # CartModule and its siblings
-git submodule update --init                                   # everything (needed for the app)
+scripts/modules.sh use CartModule     # CartModule + ModuleKit, CachingModule, NavigationModule
+scripts/modules.sh add LoginModule    # add LoginModule (and what it needs)
+scripts/modules.sh list               # which modules are checked out
+scripts/modules.sh app                # App/ and every module, to build the app
+scripts/modules.sh all                # sparse checkout off: everything
 ```
 
-A module builds once the siblings it depends on are checked out too (see its
-`Package.swift`). The app needs all of them.
-
-### Work on a module
-
-A freshly checked-out submodule is on a detached commit. Switch to its branch first:
+To avoid downloading the other modules at all, clone without file contents and with only the
+top-level files, then pick your modules. Git fetches files only for the folders you check
+out:
 
 ```bash
-cd CartModule
-git switch modules/CartModule                # track origin/modules/CartModule
-# edit, build the app or run the module's tests
-git commit -am "Recommend shop products in the cart"
-git push                                     # pushes the modules/CartModule branch
-
-cd ..
-git add CartModule                   # point main at the module's new commit
-git commit -m "Update CartModule: recommend shop products"
-git push
+git clone --filter=blob:none --sparse https://github.com/AhmedRagab99/AppModuleKitDemo.git
+cd AppModuleKitDemo
+git sparse-checkout add scripts        # gets scripts/modules.sh
+scripts/modules.sh use CartModule
 ```
 
-Commit and push the module first, then `main`, so `main` never points at a commit that only
-exists on your machine. `git push --recurse-submodules=check` refuses to push `main` if you
-forget.
-
-To bring every submodule to the latest commit of its branch:
-
-```bash
-git submodule update --remote --merge
-git commit -am "Update modules"            # -a stages the moved submodule pointers
-```
-
-After pulling `main`, run `git submodule update` so each module folder moves to the
-commit `main` records.
+Commit, pull and push as usual: the folders you didn't check out stay in the repository
+untouched, and `git pull` updates only the ones you have.
 
 ### Tests
 

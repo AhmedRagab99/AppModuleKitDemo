@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the tests of every checked-out module on an iOS simulator (the modules are iOS-only,
-# so `swift test` on the Mac cannot build them). Modules that are not checked out are skipped:
-# fetch them with `git submodule update --init`.
+# so `swift test` on the Mac cannot build them). Modules outside your sparse checkout are
+# skipped: add them with `scripts/modules.sh add <Module>`.
 # Usage: scripts/test-all.sh            every checked-out module
 #        scripts/test-all.sh CartModule only the named ones
 # Set SIMULATOR to pick a device (default: the first available iPhone).
@@ -23,7 +23,7 @@ failed=()
 for package in "${packages[@]}"; do
   dir="$root/$package"
   if [ ! -f "$dir/Package.swift" ]; then
-    echo "- $package: not checked out, skipped"; continue
+    echo "- $package: not checked out (scripts/modules.sh add $package), skipped"; continue
   fi
   action=test; [ -d "$dir/Tests" ] || action=build
   output="$(cd "$dir" && xcodebuild "$action" -scheme "$package" -destination "$destination" \

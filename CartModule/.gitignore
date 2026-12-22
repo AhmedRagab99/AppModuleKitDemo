@@ -1,0 +1,11 @@
+# SwiftPM
+.build/
+.swiftpm/
+Package.resolved
+
+# Xcode / XcodeGen (Runner/*.xcodeproj is generated from Runner/project.yml)
+*.xcodeproj
+xcuserdata/
+DerivedData/
+
+.DS_Store
